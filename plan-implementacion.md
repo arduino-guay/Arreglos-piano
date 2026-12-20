@@ -18,7 +18,9 @@
 
   * Implementar el validador de integridad métrica por compás.
 
-* **Entregable:** Aplicación capaz de cargar una pieza MusicXML (con o sin acordes), visualizarla con OSMD, reproducirla con sonido realista de piano (`smplr`) y re-serializarla sin pérdida de información.
+  * Añadir la opción de coloreado de notas por nombre (independiente de octava y enarmonía) con las opciones de coloreado de OSMD (`coloringSetCustom`) y su interruptor en el panel de control.
+
+* **Entregable:** Aplicación capaz de cargar una pieza MusicXML (con o sin acordes), visualizarla con OSMD (con coloreado opcional de notas por nombre), reproducirla con sonido realista de piano (`smplr`) y re-serializarla sin pérdida de información.
 
 #### Sprint 2: Motor de Análisis y Reglas Base de Simplificación
 

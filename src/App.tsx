@@ -67,6 +67,7 @@ function App() {
   const [velocidad, setVelocidad] = useState<VelocidadReproduccion>(
     VELOCIDAD_REPRODUCCION_DEFECTO,
   )
+  const [colorearNotas, setColorearNotas] = useState(false)
   const reproductor = useReproductor(estado.partitura, velocidad)
 
   const partitura = estado.partitura
@@ -133,8 +134,10 @@ function App() {
           errorAudio={reproductor.error}
           velocidad={velocidad}
           duracionTotalSegundos={duracionTotalSegundos}
+          colorearNotas={colorearNotas}
           onAlternarReproduccion={() => void reproductor.alternar()}
           onCambiarVelocidad={setVelocidad}
+          onCambiarColoreado={setColorearNotas}
         />
 
         <main className="principal">
@@ -176,6 +179,7 @@ function App() {
                     xml={estado.xmlOriginal}
                     reproduciendo={reproductor.reproduciendo}
                     obtenerPosicionBeats={reproductor.obtenerPosicionBeats}
+                    colorearNotas={colorearNotas}
                   />
 
                   <div className="pie">

@@ -15,6 +15,7 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 - [x] Integrar `smplr` (p. ej. `SplendidGrandPiano`) para reproducción MIDI desde `ScoreModel`.
 - [x] Añadir controles de reproducción Play/Pause y selector de velocidad (`50%`, `75%`, `100%`) sin cambiar afinación.
 - [x] Implementar validador de integridad métrica por compás (`RNF-01`).
+- [x] Añadir opción de coloreado de notas por nombre con OSMD (`coloringMode: CustomColorSet` y `coloringSetCustom`: Do marrón, Re rojo, Mi naranja, Fa amarillo, Sol verde, La azul, Si violeta; independiente de octava y enarmonía) (`RF-08.4`).
 - [x] **Entregable Sprint 1:** Cargar un MusicXML (con o sin acordes), visualizarlo en OSMD, reproducirlo con `smplr` y re-serializarlo sin pérdida.
 
 ### Sprint 2: Motor de Análisis y Reglas Base de Simplificación

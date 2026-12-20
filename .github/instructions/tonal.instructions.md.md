@@ -1,6 +1,6 @@
 ---
 applyTo: "src/core/**/*.ts"
-description: "Convenciones , APIs de tonal para armonía, escalas y transposición y acceso a documentación de tonal mediante MCP"
+description: "Convenciones y APIs de tonal para armonía, escalas y transposición 
 ---
 
 # Uso de tonal en este proyecto
@@ -8,5 +8,3 @@ description: "Convenciones , APIs de tonal para armonía, escalas y transposici�
 - Valida siempre que `Chord.get(symbol).notes` no esté vacío antes de generar voicings.
 - Mantén la ortografía enarmónica coherente con `keySignature` al transponer.
 - No inspecciones `node_modules/tonal` salvo que haya un desajuste de tipos en TypeScript.
-- Antes de usar una API poco habitual de `tonal`, o si hay dudas sobre firmas/opciones, consulta el servidor MCP `tonal-docs` (`https://gitmcp.io/tonaljs/tonal`) en lugar de inspeccionar `node_modules/tonal`.
-- Reutiliza siempre los wrappers existentes en `src/core/music/tonalAdapters.ts`.

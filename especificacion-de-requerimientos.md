@@ -125,6 +125,8 @@ Para partituras que únicamente contengan la línea melódica en la mano derecha
 
 * **RF-08.3 Editor de retoque rápido (Piano Roll / Inspector de compás):** Selección de cualquier compás tras el proceso automático para eliminar una nota sobrante, alargar una figura, cambiar el acorde sugerido o recuperar una nota original.
 
+* **RF-08.4 Coloreado de notas por nombre:** Opción activable/desactivable en el panel de control que colorea las cabezas de nota según su nombre natural, independientemente de la octava y de la enarmonía, usando las opciones de coloreado de OSMD (`coloringMode: ColoringModes.CustomColorSet`, `coloringSetCustom` y `coloringEnabled`). Mapa de colores: Do marrón, Re rojo, Mi naranja, Fa amarillo, Sol verde, La azul, Si violeta (el conjunto de 8 colores que exige OSMD incluye además el color de los silencios).
+
 ### RF-09: Exportación
 
 * **RF-09.1:** Exportar la partitura resultante (incluyendo acordes si existen) en formato **MusicXML** (principal) y **ABC** (diferido).
@@ -201,7 +203,9 @@ export interface ScoreModel {
 
   * Implementar el validador de integridad métrica por compás.
 
-* **Entregable:** Aplicación capaz de cargar una pieza MusicXML (con o sin acordes), visualizarla con OSMD, reproducirla con sonido realista de piano (`smplr`) y re-serializarla sin pérdida de información.
+  * Añadir la opción de coloreado de notas por nombre (independiente de octava y enarmonía) con las opciones de coloreado de OSMD (`coloringSetCustom`) y su interruptor en el panel de control.
+
+* **Entregable:** Aplicación capaz de cargar una pieza MusicXML (con o sin acordes), visualizarla con OSMD (con coloreado opcional de notas por nombre), reproducirla con sonido realista de piano (`smplr`) y re-serializarla sin pérdida de información.
 
 #### Sprint 2: Motor de Análisis y Reglas Base de Simplificación
 

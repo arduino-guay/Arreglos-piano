@@ -2,6 +2,7 @@ import {
   PORCENTAJE_COMPLETO,
   VELOCIDADES_REPRODUCCION,
 } from '../modelo/constantes'
+import { LEYENDA_COLORES_NOTAS } from './coloreadoNotas'
 import { formatearDuracion } from '../modelo/formato'
 import type { ScoreModel, VelocidadReproduccion } from '../modelo/tipos'
 import type { ResultadoValidacionMetrica } from '../validacion/validadorMetrico'
@@ -14,8 +15,10 @@ interface PropsPanelControl {
   errorAudio: string | null
   velocidad: VelocidadReproduccion
   duracionTotalSegundos: number
+  colorearNotas: boolean
   onAlternarReproduccion: () => void
   onCambiarVelocidad: (velocidad: VelocidadReproduccion) => void
+  onCambiarColoreado: (colorear: boolean) => void
 }
 
 /**
@@ -32,8 +35,10 @@ export function PanelControl({
   errorAudio,
   velocidad,
   duracionTotalSegundos,
+  colorearNotas,
   onAlternarReproduccion,
   onCambiarVelocidad,
+  onCambiarColoreado,
 }: PropsPanelControl) {
   const totalCompases = partitura?.measures.length ?? 0
   const totalNotas = partitura
@@ -110,6 +115,32 @@ export function PanelControl({
         ) : (
           <p className="estado-audio">Sin datos de validación.</p>
         )}
+      </section>
+
+      <section className="bloque">
+        <h2 className="titulo-bloque">
+          Colores <em>Por nota</em>
+        </h2>
+        <label className="alternador">
+          <input
+            type="checkbox"
+            className="sr-only"
+            checked={colorearNotas}
+            onChange={(evento) => onCambiarColoreado(evento.currentTarget.checked)}
+          />
+          <span className="alternador-pista" aria-hidden="true">
+            <span className="alternador-mando" />
+          </span>
+          Colorear notas
+        </label>
+        <ul className="leyenda-colores" aria-label="Colores por nota">
+          {LEYENDA_COLORES_NOTAS.map(({ letra, color }) => (
+            <li key={letra}>
+              <span className="leyenda-color" style={{ backgroundColor: color }} aria-hidden="true" />
+              {letra}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="bloque">

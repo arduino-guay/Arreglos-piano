@@ -1,5 +1,6 @@
 import { CursorType, OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { useEffect, useRef, useState } from 'react'
+import { OPCIONES_COLOREADO_NOTAS, OPCIONES_SIN_COLOREADO } from './coloreadoNotas'
 import { buscarIndicePaso, calcularPasosDelCursor } from './sincronizacionCursor'
 
 const COLOR_CURSOR = '#8E2F2B'
@@ -12,6 +13,8 @@ interface PropsVisorPartitura {
   reproduciendo: boolean
   /** Devuelve la posición actual de reproducción en negras. */
   obtenerPosicionBeats: () => number
+  /** Colorea las cabezas de nota según su nombre (sin octava ni enarmonías). */
+  colorearNotas: boolean
 }
 
 /**
@@ -25,12 +28,21 @@ export function VisorPartitura({
   xml,
   reproduciendo,
   obtenerPosicionBeats,
+  colorearNotas,
 }: PropsVisorPartitura) {
   const contenedorRef = useRef<HTMLDivElement>(null)
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null)
   const pasosCursorRef = useRef<number[]>([])
+  const coloreadoAplicadoRef = useRef<boolean | null>(null)
+  // XML que la instancia actual de OSMD ya tiene cargado; evita aplicar opciones antes de `load()`.
+  const xmlCargadoRef = useRef<string | null>(null)
+  const colorearNotasRef = useRef(colorearNotas)
   const [error, setError] = useState<string | null>(null)
   const [listo, setListo] = useState(false)
+
+  useEffect(() => {
+    colorearNotasRef.current = colorearNotas
+  }, [colorearNotas])
 
   useEffect(() => {
     const contenedor = contenedorRef.current
@@ -59,11 +71,18 @@ export function VisorPartitura({
       .load(xml)
       .then(() => {
         if (!activo) return
+        // Se aplica aquí y no en un efecto: `setListo(false)`/`setListo(true)` pueden
+        // agruparse en un mismo render y el efecto de coloreado no volvería a ejecutarse.
+        osmd.setOptions(
+          colorearNotasRef.current ? OPCIONES_COLOREADO_NOTAS : OPCIONES_SIN_COLOREADO,
+        )
         osmd.render()
+        coloreadoAplicadoRef.current = colorearNotasRef.current
         // Precalcula los pulsos de cada paso con una copia del iterador para no mover el cursor visible.
         osmd.cursor.reset()
         pasosCursorRef.current = calcularPasosDelCursor(osmd.cursor.Iterator)
         osmd.cursor.hide()
+        xmlCargadoRef.current = xml
         setListo(true)
       })
       .catch((fallo: unknown) => {
@@ -76,27 +95,43 @@ export function VisorPartitura({
       activo = false
       osmdRef.current = null
       pasosCursorRef.current = []
+      coloreadoAplicadoRef.current = null
+      xmlCargadoRef.current = null
       osmd.destroy()
     }
   }, [xml])
+
+  useEffect(() => {
+    // `listo` puede seguir en true con el XML anterior en el primer render tras cambiarlo;
+    // hasta que `load()` termine, no hay partitura que colorear.
+    if (!listo || xmlCargadoRef.current !== xml) return
+    const osmd = osmdRef.current
+    if (!osmd) return
+    if (coloreadoAplicadoRef.current === colorearNotas) return
+    coloreadoAplicadoRef.current = colorearNotas
+
+    osmd.setOptions(colorearNotas ? OPCIONES_COLOREADO_NOTAS : OPCIONES_SIN_COLOREADO)
+    osmd.render()
+  }, [listo, colorearNotas, xml])
 
   useEffect(() => {
     if (!listo || !reproduciendo) return
     const osmd = osmdRef.current
     if (!osmd) return
 
-    const cursor = osmd.cursor
     const pasos = pasosCursorRef.current
     let indiceActual = 0
     let cuadro = 0
     let activo = true
 
-    cursor.reset()
-    cursor.show()
+    osmd.cursor.reset()
+    osmd.cursor.show()
 
     /** Alinea el cursor de OSMD con el pulso actual de la reproducción. */
     const sincronizar = (): void => {
       if (!activo) return
+      // Se vuelve a leer el cursor en cada cuadro: render() puede recrearlo al cambiar opciones.
+      const cursor = osmd.cursor
       const objetivo = buscarIndicePaso(pasos, obtenerPosicionBeats())
       if (objetivo < indiceActual) {
         cursor.reset()
@@ -114,7 +149,7 @@ export function VisorPartitura({
     return () => {
       activo = false
       window.cancelAnimationFrame(cuadro)
-      cursor.hide()
+      osmd.cursor.hide()
     }
   }, [listo, reproduciendo, obtenerPosicionBeats, xml])
 
