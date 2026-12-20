@@ -26,6 +26,8 @@ Herramienta local en navegador que combina un motor determinista de nivelación 
 
 El autor carga archivos `.musicxml` / `.xml` / `.mxl` (y `.abc` más adelante) en una web estática. La pantalla es más ancha que alta: sidebar izquierdo para controles y mayor espacio vertical para las partituras. Flujos reales: diagnóstico antes/después, comparación Original vs. Simplificada, reproducción con control de tempo (50/75/100 %), edición por compás y exportación. Las fases y el progreso se siguen en `doc/fases.md`; el trabajo sigue las convenciones de código en español de `AGENTS.md`.
 
+**Uso exclusivo en escritorio:** la aplicación nunca se utiliza desde móvil. Los ajustes visuales y las pruebas se realizan únicamente en viewport de escritorio; no es necesario repetir comprobaciones ni adaptaciones móviles en cada cambio.
+
 ## Capacidades y restricciones
 
 - Ingesta y normalización a un `ScoreModel` agnóstico al formato, conservando original en memoria para comparación A/B.

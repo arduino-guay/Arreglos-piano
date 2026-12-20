@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import ejemploPianoXml from '../ejemplos/ejemploPiano.musicxml?raw'
+import { parsearMusicXml } from './musicXmlToModel'
+
+const XML_MINIMO = `<?xml version="1.0"?>
+<score-partwise version="3.1">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <key><fifths>-2</fifths><mode>minor</mode></key>
+        <time><beats>3</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <harmony>
+        <root><root-step>B</root-step><root-alter>-1</root-alter></root>
+        <kind>major-seventh</kind>
+        <bass><bass-step>D</bass-step></bass>
+      </harmony>
+      <note>
+        <pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch>
+        <duration>3</duration>
+        <voice>1</voice>
+        <staff>1</staff>
+      </note>
+    </measure>
+  </part>
+</score-partwise>`
+
+describe('parsearMusicXml', () => {
+  it('extrae metadatos, compases, pentagramas, voces y acordes del ejemplo', () => {
+    const score = parsearMusicXml(ejemploPianoXml)
+
+    expect(score.title).toBe('Estudio en Do')
+    expect(score.tempoBpm).toBe(96)
+    expect(score.measures).toHaveLength(4)
+
+    const compas1 = score.measures[0]
+    expect(compas1.number).toBe(1)
+    expect(compas1.timeSignature).toEqual([4, 4])
+    expect(compas1.keySignature).toBe('C')
+    expect(compas1.chords).toEqual([{ symbol: 'C', startBeat: 0 }])
+    expect(compas1.events).toHaveLength(5)
+
+    const manoDerecha = compas1.events.filter((evento) => evento.hand === 'right')
+    expect(manoDerecha.map((evento) => evento.pitchName)).toEqual(['C5', 'E5', 'G5'])
+    expect(manoDerecha[0]).toMatchObject({
+      midi: 72,
+      startBeat: 0,
+      durationBeats: 2,
+      voice: 1,
+      hand: 'right',
+    })
+    expect(manoDerecha[2]).toMatchObject({ startBeat: 3, durationBeats: 1 })
+
+    const manoIzquierda = compas1.events.filter((evento) => evento.hand === 'left')
+    expect(manoIzquierda.map((evento) => evento.pitchName)).toEqual(['C3', 'G3'])
+    expect(manoIzquierda[0]).toMatchObject({ midi: 48, voice: 2, startBeat: 0, durationBeats: 2 })
+  })
+
+  it('detecta notas de adorno sin duración métrica y respeta el cursor', () => {
+    const compas2 = parsearMusicXml(ejemploPianoXml).measures[1]
+    const gracia = compas2.events.find((evento) => evento.pitchName === 'D5')
+
+    expect(gracia).toMatchObject({ isGraceNote: true, durationBeats: 0, startBeat: 2 })
+
+    const mi5 = compas2.events.find((evento) => evento.pitchName === 'E5')
+    expect(mi5).toMatchObject({ startBeat: 2, durationBeats: 2 })
+    expect(compas2.chords).toEqual([{ symbol: 'Am', startBeat: 0 }])
+  })
+
+  it('lee acordes con offset, notas simultáneas con chord y voces adicionales', () => {
+    const compas4 = parsearMusicXml(ejemploPianoXml).measures[3]
+
+    expect(compas4.chords).toEqual([
+      { symbol: 'G7', startBeat: 0 },
+      { symbol: 'C', startBeat: 2 },
+    ])
+
+    const izquierda = compas4.events.filter((evento) => evento.hand === 'left')
+    expect(izquierda.map((evento) => evento.pitchName)).toEqual(['G2', 'D3', 'C3'])
+    expect(izquierda[0]).toMatchObject({ startBeat: 0, durationBeats: 2 })
+    expect(izquierda[1]).toMatchObject({ startBeat: 0, durationBeats: 2 })
+    expect(izquierda[2]).toMatchObject({ startBeat: 2, durationBeats: 2 })
+
+    const voz3 = compas4.events.find((evento) => evento.voice === 3)
+    expect(voz3).toMatchObject({
+      pitchName: 'C4',
+      startBeat: 0,
+      durationBeats: 4,
+      hand: 'right',
+    })
+  })
+
+  it('interpreta armadura menor con bemoles, cifrado con bajo y compás ternario', () => {
+    const score = parsearMusicXml(XML_MINIMO)
+    const compas = score.measures[0]
+
+    expect(compas.keySignature).toBe('Gm')
+    expect(compas.timeSignature).toEqual([3, 4])
+    expect(compas.chords).toEqual([{ symbol: 'Bbmaj7/D', startBeat: 0 }])
+    expect(compas.events[0]).toMatchObject({
+      midi: 70,
+      pitchName: 'Bb4',
+      durationBeats: 3,
+      hand: 'right',
+    })
+  })
+
+  it('rechaza XML mal formado o documentos que no son score-partwise', () => {
+    expect(() => parsearMusicXml('<score-partwise><part>')).toThrow('XML válido')
+    expect(() => parsearMusicXml('<otra-cosa/>')).toThrow('score-partwise')
+    expect(() => parsearMusicXml('<score-partwise version="3.1"></score-partwise>')).toThrow(
+      'parte instrumental',
+    )
+  })
+})

@@ -1,0 +1,167 @@
+/**
+ * Constantes musicales y de configuración compartidas por todo el Sprint 1.
+ * Cualquier valor numérico con significado debe vivir aquí para evitar números mágicos.
+ */
+
+export const SEMITONOS_POR_OCTAVA = 12
+export const DESPLAZAMIENTO_OCTAVA_MIDI = 1
+export const PENTAGRAMA_MANO_DERECHA = 1
+export const PENTAGRAMA_MANO_IZQUIERDA = 2
+export const VOZ_DEFECTO = 1
+export const DIVISIONES_POR_NEGRA_DEFECTO = 1
+export const DIVISIONES_POR_NEGRA_SERIALIZACION = 48
+export const MINIMA_DURACION_DIVISIONES = 1
+export const TEMPO_DEFECTO_BPM = 120
+export const DECIMALES_TEMPO = 2
+export const TITULO_DEFECTO = 'Sin título'
+export const ARMADURA_DEFECTO = 'C'
+export const INDICACION_COMPAS_DEFECTO: [number, number] = [4, 4]
+export const OCTAVA_DEFECTO_MUSICXML = 4
+export const CINCOS_ARMADURA_DEFECTO = 0
+export const BEATS_POR_REDONDA = 4
+export const TOLERANCIA_METRICA_BEATS = 1e-6
+export const MINIMO_NUMERADOR_COMPAS = 1
+export const MINIMO_DENOMINADOR_COMPAS = 1
+
+export const SEMITONOS_POR_PASO: Record<string, number> = {
+  C: 0,
+  D: 2,
+  E: 4,
+  F: 5,
+  G: 7,
+  A: 9,
+  B: 11,
+}
+
+/**
+ * Índices de quintas de -7 a +7 desplazados por 7 para indexar el array.
+ */
+export const CINCOS_MINIMOS = -7
+export const CINCOS_MAXIMOS = 7
+export const DESPLAZAMIENTO_CINCOS = 7
+
+export const TONALIDADES_MAYORES_POR_CINCOS: readonly string[] = [
+  'Cb',
+  'Gb',
+  'Db',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'C#',
+]
+
+export const TONALIDADES_MENORES_POR_CINCOS: readonly string[] = [
+  'Abm',
+  'Ebm',
+  'Bbm',
+  'Fm',
+  'Cm',
+  'Gm',
+  'Dm',
+  'Am',
+  'Em',
+  'Bm',
+  'F#m',
+  'C#m',
+  'G#m',
+  'D#m',
+  'A#m',
+]
+
+/** Sufijo usado en cifrado americano para cada tipo de acorde MusicXML. */
+export const TIPO_ACORDE_A_SUFIJO: Record<string, string> = {
+  major: '',
+  minor: 'm',
+  augmented: 'aug',
+  diminished: 'dim',
+  dominant: '7',
+  'major-seventh': 'maj7',
+  'minor-seventh': 'm7',
+  'diminished-seventh': 'dim7',
+  'augmented-seventh': 'aug7',
+  'half-diminished': 'm7b5',
+  'major-minor': 'mMaj7',
+  'major-sixth': '6',
+  'minor-sixth': 'm6',
+  'dominant-ninth': '9',
+  'major-ninth': 'maj9',
+  'minor-ninth': 'm9',
+  'dominant-11th': '11',
+  'major-11th': 'maj11',
+  'minor-11th': 'm11',
+  'dominant-13th': '13',
+  'major-13th': 'maj13',
+  'minor-13th': 'm13',
+  'suspended-second': 'sus2',
+  'suspended-fourth': 'sus4',
+  power: '5',
+}
+
+export const SUFIJO_A_TIPO_ACORDE: Record<string, string> = Object.fromEntries(
+  Object.entries(TIPO_ACORDE_A_SUFIJO).map(([tipo, sufijo]) => [sufijo, tipo]),
+)
+
+export const PORCENTAJE_COMPLETO = 100
+export const DIGITOS_SEGUNDOS = 2
+export const MAXIMO_INCIDENCIAS_MARGEN = 6
+export const CANTIDAD_PENTAGRAMAS_PIANO = 2
+export const LINEA_CLEF_SOL = 2
+export const LINEA_CLEF_FA = 4
+export const VERSION_MUSICXML = '3.1'
+export const ID_PARTE_PIANO = 'P1'
+export const NOMBRE_PARTE_PIANO = 'Piano'
+export const TIPO_ACORDE_DESCONOCIDO = 'other'
+export const TIPO_FIGURA_GRACIA = 'eighth'
+
+/** Nombres con sostenidos usados como respaldo al reconstruir una altura desde MIDI. */
+export const NOMBRES_SOSTENIDOS_POR_SEMITONO: readonly string[] = [
+  'C',
+  'C#',
+  'D',
+  'D#',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'G#',
+  'A',
+  'A#',
+  'B',
+]
+
+export const VELOCIDADES_REPRODUCCION = [0.5, 0.75, 1] as const
+export const VELOCIDAD_REPRODUCCION_DEFECTO = 1
+export const SEGUNDOS_POR_MINUTO = 60
+export const MILISEGUNDOS_POR_SEGUNDO = 1000
+export const RETRASO_INICIO_REPRODUCCION_SEGUNDOS = 0.05
+export const TOLERANCIA_TIEMPO_SEGUNDOS = 1e-6
+export const VELOCIDAD_NOTA_MIDI = 90
+
+/** Figuras estándar expresadas en divisiones con 48 divisiones por negra. */
+export const FIGURAS_MUSICALES: readonly { tipo: string; duracion: number; puntillo: boolean }[] = [
+  { tipo: 'whole', duracion: 288, puntillo: true },
+  { tipo: 'whole', duracion: 192, puntillo: false },
+  { tipo: 'half', duracion: 144, puntillo: true },
+  { tipo: 'half', duracion: 96, puntillo: false },
+  { tipo: 'quarter', duracion: 72, puntillo: true },
+  { tipo: 'quarter', duracion: 48, puntillo: false },
+  { tipo: 'eighth', duracion: 36, puntillo: true },
+  { tipo: 'eighth', duracion: 24, puntillo: false },
+  { tipo: '16th', duracion: 18, puntillo: true },
+  { tipo: '16th', duracion: 12, puntillo: false },
+  { tipo: '32nd', duracion: 9, puntillo: true },
+  { tipo: '32nd', duracion: 6, puntillo: false },
+  { tipo: '64th', duracion: 3, puntillo: false },
+]
+
+/** Relación de tresillo (3 en el tiempo de 2) usada al deducir figuras. */
+export const NUMERADOR_TRESILLO = 3
+export const DENOMINADOR_TRESILLO = 2

@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ScoreModel, VelocidadReproduccion } from '../modelo/tipos'
+import { MotorReproduccion } from './motorReproduccion'
+
+/** Estado y acciones de reproducción expuestos a la interfaz. */
+export interface EstadoReproductor {
+  reproduciendo: boolean
+  cargando: boolean
+  error: string | null
+  alternar: () => Promise<void>
+  detener: () => void
+  obtenerPosicionBeats: () => number
+}
+
+/**
+ * Hook React que conecta el `MotorReproduccion` con los controles de la UI.
+ * Reinicia la reproducción cuando cambia la partitura y aplica cambios de
+ * velocidad en caliente sin cambiar la afinación.
+ * @param partitura Partitura actual o `null`.
+ * @param velocidad Factor de velocidad seleccionado.
+ * @returns Estado y acciones de reproducción.
+ */
+export function useReproductor(
+  partitura: ScoreModel | null,
+  velocidad: VelocidadReproduccion,
+): EstadoReproductor {
+  const [reproduciendo, setReproduciendo] = useState(false)
+  const [cargando, setCargando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const motorRef = useRef<MotorReproduccion | null>(null)
+  if (!motorRef.current) {
+    motorRef.current = new MotorReproduccion(() => setReproduciendo(false))
+  }
+  const motor = motorRef.current
+
+  useEffect(() => {
+    motor.detener()
+    setReproduciendo(false)
+    setError(null)
+  }, [partitura, motor])
+
+  useEffect(() => {
+    return () => {
+      motor.dispose()
+    }
+  }, [motor])
+
+  useEffect(() => {
+    if (partitura && motor.estaReproduciendo()) {
+      void motor.cambiarVelocidad(partitura, velocidad)
+    }
+  }, [velocidad, partitura, motor])
+
+  /** Alterna entre reproducir y pausar, cargando el piano si aún no está listo. */
+  const alternar = async (): Promise<void> => {
+    if (!partitura) return
+    if (motor.estaReproduciendo()) {
+      motor.pausar(partitura)
+      setReproduciendo(false)
+      return
+    }
+    setError(null)
+    setCargando(true)
+    try {
+      await motor.reproducir(partitura, velocidad)
+      setReproduciendo(true)
+    } catch (fallo) {
+      const detalle = fallo instanceof Error ? fallo.message : 'error desconocido'
+      setError(`No se pudo cargar el piano: ${detalle}`)
+      setReproduciendo(false)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  /** Detiene la reproducción y limpia el estado de error. */
+  const detener = (): void => {
+    motor.detener()
+    setReproduciendo(false)
+  }
+
+  /** Devuelve la posición musical actual en negras para sincronizar el cursor. */
+  const obtenerPosicionBeats = useCallback((): number => {
+    if (!partitura || !motorRef.current) return 0
+    return motorRef.current.obtenerPosicionBeats(partitura)
+  }, [partitura])
+
+  return { reproduciendo, cargando, error, alternar, detener, obtenerPosicionBeats }
+}

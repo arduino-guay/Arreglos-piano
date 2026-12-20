@@ -8,14 +8,14 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 
 ### Sprint 1: Cimientos, Modelo Interno, Flujo MusicXML y Audio (`smplr`)
 - [x] Configurar proyecto base con Vite + React + TypeScript + Tailwind CSS.
-- [ ] Definir interfaces del modelo interno: `ScoreModel`, `Measure`, `ChordSymbol` y `NoteEvent`.
-- [ ] Implementar parser `musicXmlToModel.ts` (doble pentagrama `staff 1` / `staff 2` y etiquetas `<harmony>`).
-- [ ] Implementar serializador `modelToMusicXml.ts` preservando compases, voces, armaduras y acordes.
-- [ ] Integrar `opensheetmusicdisplay` (OSMD) para renderizado visual de MusicXML.
-- [ ] Integrar `smplr` (p. ej. `SplendidGrandPiano`) para reproducción MIDI desde `ScoreModel`.
-- [ ] Añadir controles de reproducción Play/Pause y selector de velocidad (`50%`, `75%`, `100%`) sin cambiar afinación.
-- [ ] Implementar validador de integridad métrica por compás (`RNF-01`).
-- [ ] **Entregable Sprint 1:** Cargar un MusicXML (con o sin acordes), visualizarlo en OSMD, reproducirlo con `smplr` y re-serializarlo sin pérdida.
+- [x] Definir interfaces del modelo interno: `ScoreModel`, `Measure`, `ChordSymbol` y `NoteEvent`.
+- [x] Implementar parser `musicXmlToModel.ts` (doble pentagrama `staff 1` / `staff 2` y etiquetas `<harmony>`).
+- [x] Implementar serializador `modelToMusicXml.ts` preservando compases, voces, armaduras y acordes.
+- [x] Integrar `opensheetmusicdisplay` (OSMD) para renderizado visual de MusicXML.
+- [x] Integrar `smplr` (p. ej. `SplendidGrandPiano`) para reproducción MIDI desde `ScoreModel`.
+- [x] Añadir controles de reproducción Play/Pause y selector de velocidad (`50%`, `75%`, `100%`) sin cambiar afinación.
+- [x] Implementar validador de integridad métrica por compás (`RNF-01`).
+- [x] **Entregable Sprint 1:** Cargar un MusicXML (con o sin acordes), visualizarlo en OSMD, reproducirlo con `smplr` y re-serializarlo sin pérdida.
 
 ### Sprint 2: Motor de Análisis y Reglas Base de Simplificación
 - [ ] Integrar `tonal` (`@tonaljs/*`) para análisis armónico, intervalos y manejo enarmónico.

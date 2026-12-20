@@ -21,3 +21,7 @@ Empecemos por el primer bloque: **[INDICA AQUÍ QUÉ QUIERES GENERAR PRIMERO, p.
 ### 4. Seguimiento de fases
 
 Antes de cada intervención, consulta el estado de las fases en [`doc/fases.md`](doc/fases.md) y, al completar una tarea, márcala con `- [x]` en ese documento.
+
+### 5. Plataforma objetivo
+
+La aplicación se utiliza **exclusivamente desde escritorio** (desktop), nunca desde móvil. No diseñes, adaptes ni ejecutes pruebas de vista móvil en cada nuevo ajuste; verifica únicamente el viewport de escritorio.
