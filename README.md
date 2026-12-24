@@ -108,7 +108,7 @@ Archivo .musicxml / .mxl
 
 ## Despliegue
 
-El flujo [`.github/workflows/publicar.yml`](.github/workflows/publicar.yml) ejecuta las pruebas, genera la aplicación y la publica en GitHub Pages en cada push a `main`. La ruta base de publicación se configura con la variable de entorno `VITE_BASE` (`/Arreglos-piano/` en el flujo), por lo que la app queda en <https://arduino-guay.github.io/Arreglos-piano/>.
+El flujo [`.github/workflows/publicar.yml`](.github/workflows/publicar.yml) ejecuta las pruebas, genera la aplicación y la publica en GitHub Pages en cada push a `master` (requiere que la fuente de Pages sea «GitHub Actions»). La ruta base de publicación se configura con la variable de entorno `VITE_BASE` (`/Arreglos-piano/` en el flujo), por lo que la app queda en <https://arduino-guay.github.io/Arreglos-piano/>.
 
 ## Fases pendientes
 
