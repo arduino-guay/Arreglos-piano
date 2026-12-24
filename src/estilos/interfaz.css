@@ -136,6 +136,32 @@ label {
   gap: 5px;
 }
 
+.transposicion-cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.transposicion-cabecera .transposicion-etiqueta {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.transposicion-cabecera .transposicion-mando {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: "Azeret Mono", monospace;
+  font-size: 10px;
+}
+
+.transposicion-cabecera .transposicion-valor {
+  min-width: 62px;
+  text-align: center;
+  color: var(--tinta);
+  white-space: nowrap;
+}
+
 .colores-cabecera .alternador {
   font-size: 11.5px;
   font-weight: 600;

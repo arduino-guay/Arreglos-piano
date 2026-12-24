@@ -1,6 +1,7 @@
 import type { ScoreModel, VelocidadReproduccion } from '../modelo/tipos'
 import { ControlesColoreado } from './ControlesColoreado'
 import { ControlesReproduccion } from './ControlesReproduccion'
+import { ControlesTransposicion } from './ControlesTransposicion'
 
 interface PropsCabeceraAplicacion {
   partitura: ScoreModel | null
@@ -11,17 +12,19 @@ interface PropsCabeceraAplicacion {
   errorAudio: string | null
   velocidad: VelocidadReproduccion
   colorearNotas: boolean
+  transposicion: number
   onCargarArchivo: (archivo: File) => void
   onDescargarMusicXml: () => void
   onAlternarReproduccion: () => void
   onCambiarVelocidad: (velocidad: VelocidadReproduccion) => void
   onCambiarColoreado: (colorear: boolean) => void
+  onCambiarTransposicion: (desplazamiento: number) => void
 }
 
 /**
  * Cabecera fija con la marca, la identificación del archivo, los controles de
- * reproducción y coloreado, y las acciones de apertura y exportación del MusicXML.
- * @param props Datos de la partitura y callbacks de archivo, reproducción y coloreado.
+ * transposición, reproducción y coloreado, y las acciones de apertura y exportación del MusicXML.
+ * @param props Datos de la partitura y callbacks de archivo, transposición, reproducción y coloreado.
  * @returns Elemento `<header>` de la aplicación.
  */
 export function CabeceraAplicacion({
@@ -33,11 +36,13 @@ export function CabeceraAplicacion({
   errorAudio,
   velocidad,
   colorearNotas,
+  transposicion,
   onCargarArchivo,
   onDescargarMusicXml,
   onAlternarReproduccion,
   onCambiarVelocidad,
   onCambiarColoreado,
+  onCambiarTransposicion,
 }: PropsCabeceraAplicacion) {
   const descripcionArchivo = partitura
     ? `${partitura.title} · ${nombreArchivo}`
@@ -64,6 +69,13 @@ export function CabeceraAplicacion({
       </div>
 
       <div className="herramientas-cabecera">
+        <ControlesTransposicion
+          desplazamiento={transposicion}
+          tonalidad={partitura?.measures[0]?.keySignature ?? null}
+          puedeTransponer={Boolean(partitura)}
+          onCambiarTransposicion={onCambiarTransposicion}
+        />
+
         <ControlesReproduccion
           reproduciendo={reproduciendo}
           cargandoAudio={cargandoAudio}

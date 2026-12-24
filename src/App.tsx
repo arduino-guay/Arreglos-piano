@@ -15,12 +15,18 @@ import { CabeceraAplicacion } from './componentes/CabeceraAplicacion'
 import { NotasMargen } from './componentes/NotasMargen'
 import { PanelControl } from './componentes/PanelControl'
 import { VisorPartitura } from './componentes/VisorPartitura'
-import { VELOCIDAD_REPRODUCCION_DEFECTO } from './modelo/constantes'
+import {
+  SEMITONOS_TRANSPOSICION_MAXIMOS,
+  SEMITONOS_TRANSPOSICION_MINIMOS,
+  TRANSPOSICION_DEFECTO_SEMITONOS,
+  VELOCIDAD_REPRODUCCION_DEFECTO,
+} from './modelo/constantes'
 import { formatearDuracion } from './modelo/formato'
 import type { ScoreModel, VelocidadReproduccion, VistaPartitura } from './modelo/tipos'
 import { serializarMusicXml } from './musicxml/modelToMusicXml'
 import { leerMusicXmlDeArchivo } from './musicxml/archivoMusicXml'
 import { parsearMusicXml } from './musicxml/musicXmlToModel'
+import { transponerPartitura } from './transposicion/transponerPartitura'
 import {
   aplicarPerfil,
   clonarReglasPerfil,
@@ -105,8 +111,16 @@ function App() {
     OPCIONES_ACOMPANAMIENTO_DEFECTO.modo,
   )
   const [seleccionCifrado, setSeleccionCifrado] = useState<Record<number, string>>({})
+  const [transposicion, setTransposicion] = useState(TRANSPOSICION_DEFECTO_SEMITONOS)
 
-  const partitura = estado.partitura
+  const partituraOriginal = estado.partitura
+  const partitura = useMemo(
+    () =>
+      partituraOriginal && transposicion !== TRANSPOSICION_DEFECTO_SEMITONOS
+        ? transponerPartitura(partituraOriginal, transposicion)
+        : partituraOriginal,
+    [partituraOriginal, transposicion],
+  )
   const tieneAcordes = useMemo(
     () => partitura?.measures.some((compas) => (compas.chords?.length ?? 0) > 0) ?? false,
     [partitura],
@@ -164,18 +178,16 @@ function App() {
     [partituraConAcompanamiento],
   )
   const partituraVista = vista === 'simplificada' ? partituraConAcompanamiento : partitura
-  const validacion =
-    partituraVista && partituraVista === partitura
+  const validacion = partituraVista
+    ? partituraVista === partituraOriginal
       ? estado.validacion
-      : partituraVista
-        ? validarIntegridadMetrica(partituraVista)
-        : null
+      : validarIntegridadMetrica(partituraVista)
+    : null
   const xmlVista = useMemo(() => {
     if (!partituraVista) return ''
-    return vista === 'original' && estado.xmlOriginal
-      ? estado.xmlOriginal
-      : serializarMusicXml(partituraVista)
-  }, [partituraVista, vista, estado.xmlOriginal])
+    const sinCambios = vista === 'original' && transposicion === TRANSPOSICION_DEFECTO_SEMITONOS
+    return sinCambios && estado.xmlOriginal ? estado.xmlOriginal : serializarMusicXml(partituraVista)
+  }, [partituraVista, vista, transposicion, estado.xmlOriginal])
 
   const reproductor = useReproductor(partituraVista, velocidad)
   const totalCompases = partituraVista?.measures.length ?? 0
@@ -246,6 +258,16 @@ function App() {
     setVista('simplificada')
   }
 
+  /** Cambia el transporte en semitonos dentro del rango permitido y limpia cifrados manuales. */
+  const cambiarTransposicion = (nuevoDesplazamiento: number): void => {
+    const limitado = Math.max(
+      SEMITONOS_TRANSPOSICION_MINIMOS,
+      Math.min(SEMITONOS_TRANSPOSICION_MAXIMOS, nuevoDesplazamiento),
+    )
+    setTransposicion(limitado)
+    setSeleccionCifrado({})
+  }
+
   /** Lee el archivo seleccionado (XML plano o MXL comprimido) y actualiza el estado. */
   const manejarArchivo = (archivo: File): void => {
     void leerMusicXmlDeArchivo(archivo)
@@ -253,6 +275,7 @@ function App() {
         setEstado(analizarXml(contenido, archivo.name))
         setAcompanamientoActivo(false)
         setSeleccionCifrado({})
+        setTransposicion(TRANSPOSICION_DEFECTO_SEMITONOS)
       })
       .catch((fallo: unknown) => {
         setEstado({
@@ -266,6 +289,7 @@ function App() {
               ? fallo.message
               : 'No se pudo leer el archivo seleccionado.',
         })
+        setTransposicion(TRANSPOSICION_DEFECTO_SEMITONOS)
       })
   }
 
@@ -294,11 +318,13 @@ function App() {
         errorAudio={reproductor.error}
         velocidad={velocidad}
         colorearNotas={colorearNotas}
+        transposicion={transposicion}
         onCargarArchivo={manejarArchivo}
         onDescargarMusicXml={descargarMusicXml}
         onAlternarReproduccion={() => void reproductor.alternar()}
         onCambiarVelocidad={setVelocidad}
         onCambiarColoreado={setColorearNotas}
+        onCambiarTransposicion={cambiarTransposicion}
       />
 
       <div className="cuerpo">
