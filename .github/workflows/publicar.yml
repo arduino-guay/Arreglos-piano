@@ -36,7 +36,7 @@ jobs:
       - name: Generar aplicación
         run: npm run build
         env:
-          VITE_BASE: /Entrenador-piano/
+          VITE_BASE: /Arreglos-piano/
 
       - name: Subir artefacto de Pages
         uses: actions/upload-pages-artifact@v3
