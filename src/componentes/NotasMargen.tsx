@@ -1,10 +1,14 @@
+import type { DiagnosticoDificultad } from '../analisis/diagnostico'
 import { MAXIMO_INCIDENCIAS_MARGEN } from '../modelo/constantes'
 import type { ScoreModel } from '../modelo/tipos'
 import type { ResultadoValidacionMetrica } from '../validacion/validadorMetrico'
+import { DiagnosticoMargen } from './DiagnosticoMargen'
 
 interface PropsNotasMargen {
   partitura: ScoreModel | null
   validacion: ResultadoValidacionMetrica | null
+  diagnosticoOriginal: DiagnosticoDificultad | null
+  diagnosticoSimplificado: DiagnosticoDificultad | null
 }
 
 interface NotaMargen {
@@ -15,11 +19,17 @@ interface NotaMargen {
 
 /**
  * Columna editorial de notas al margen con la lectura real del MusicXML cargado:
- * estado métrico, estructura de voces y cifrado, más el detalle de incidencias.
- * @param props Partitura y resultado de validación.
- * @returns Columna `<aside>` de notas.
+ * estado métrico, estructura de voces y cifrado, más el detalle de incidencias,
+ * el diagnóstico antes/después y la integridad métrica.
+ * @param props Partitura, validación y diagnósticos de ambas vistas.
+ * @returns Columna `<aside>` de notas y datos.
  */
-export function NotasMargen({ partitura, validacion }: PropsNotasMargen) {
+export function NotasMargen({
+  partitura,
+  validacion,
+  diagnosticoOriginal,
+  diagnosticoSimplificado,
+}: PropsNotasMargen) {
   const notas: NotaMargen[] = []
 
   if (partitura) {
@@ -93,6 +103,11 @@ export function NotasMargen({ partitura, validacion }: PropsNotasMargen) {
           </span>
         </div>
       ))}
+      <DiagnosticoMargen
+        diagnosticoOriginal={diagnosticoOriginal}
+        diagnosticoSimplificado={diagnosticoSimplificado}
+        validacion={validacion}
+      />
       <div className="leyenda">
         El MusicXML re-serializado conserva compases, voces, armaduras, acordes y ligaduras.
       </div>

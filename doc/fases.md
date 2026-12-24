@@ -19,32 +19,32 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 - [x] **Entregable Sprint 1:** Cargar un MusicXML (con o sin acordes), visualizarlo en OSMD, reproducirlo con `smplr` y re-serializarlo sin pérdida.
 
 ### Sprint 2: Motor de Análisis y Reglas Base de Simplificación
-- [ ] Integrar `tonal` (`@tonaljs/*`) para análisis armónico, intervalos y manejo enarmónico.
-- [ ] Implementar diagnóstico automático de dificultad (`RF-02`): densidad armónica, complejidad rítmica, extensión/saltos, tonalidad y tipo de entrada.
-- [ ] Implementar `tagMelody` para identificar y proteger la línea melódica principal.
-- [ ] Implementar regla pura `removeOrnaments` (trinos, mordentes, *grace notes*).
-- [ ] Implementar regla pura `collapseArpeggios` (usando `Chord.detect` de `tonal`).
-- [ ] Implementar regla pura `reduceChordDensity` (reducción de acordes densos).
-- [ ] Implementar regla pura `constrainHandRange` (reducción de aperturas y saltos).
-- [ ] Implementar estabilización rítmica respetando la suma exacta de cada compás.
-- [ ] Configurar los 4 perfiles preestablecidos: *Principiante Inicial*, *Principiante*, *Intermedio Inicial* y *Original*.
-- [ ] Mostrar comparativa de métricas de diagnóstico (antes vs. después).
-- [ ] **Entregable Sprint 2:** Nivelador funcional en tiempo real para partituras MusicXML de dos manos.
+- [x] Integrar `tonal` (`@tonaljs/*`) para análisis armónico, intervalos y manejo enarmónico.
+- [x] Implementar diagnóstico automático de dificultad (`RF-02`): densidad armónica, complejidad rítmica, extensión/saltos, tonalidad y tipo de entrada.
+- [x] Implementar `tagMelody` para identificar y proteger la línea melódica principal.
+- [x] Implementar regla pura `removeOrnaments` (trinos, mordentes, *grace notes*).
+- [x] Implementar regla pura `collapseArpeggios` (usando `Chord.detect` de `tonal`).
+- [x] Implementar regla pura `reduceChordDensity` (reducción de acordes densos).
+- [x] Implementar regla pura `constrainHandRange` (reducción de aperturas y saltos).
+- [x] Implementar estabilización rítmica respetando la suma exacta de cada compás.
+- [x] Configurar los 4 perfiles preestablecidos: *Principiante Inicial*, *Principiante*, *Intermedio Inicial* y *Original*.
+- [x] Mostrar comparativa de métricas de diagnóstico (antes vs. después).
+- [x] **Entregable Sprint 2:** Nivelador funcional en tiempo real para partituras MusicXML de dos manos.
 
 ### Sprint 3: Acompañamiento por Acordes y Armonizador Automático
-- [ ] Implementar `chordToAccompaniment.ts` con modo añadir/sustituir mano izquierda.
-- [ ] Crear patrones de acompañamiento:
-  - [ ] 1 acorde por compás (redonda: fundamental o fundamental + quinta).
-  - [ ] 2 acordes por compás (blancas en tiempos 1 y 3).
-  - [ ] 4 acordes por compás (negras en cada tiempo).
-  - [ ] Acorde quebrado / Arpegio (corcheas ascendentes o ascendente-descendente).
-  - [ ] Bajo Alberti (`bajo – agudo – medio – agudo`).
-- [ ] Implementar conducción de voces (*voice leading*) para minimizar saltos entre compases.
-- [ ] Implementar `melodyHarmonizer.ts`: puntuación diatónica con `tonal` (`Key.majorKey` / `Key.minorKey`).
-- [ ] Añadir heurísticas de peso en tiempos fuertes y transiciones naturales (`V → I`, `IV → V`, `ii → V`).
-- [ ] Devolver top 2–3 candidatos de acorde por compás.
-- [ ] Crear UI de revisión/edición de cifrado sobre el pentagrama y selector de patrón de acompañamiento.
-- [ ] **Entregable Sprint 3:** Sustitución/generación de mano izquierda desde acordes existentes y armonización automática de melodías.
+- [x] Implementar `chordToAccompaniment.ts` con modo añadir/sustituir mano izquierda.
+- [x] Crear patrones de acompañamiento:
+  - [x] 1 acorde por compás (redonda: fundamental o fundamental + quinta).
+  - [x] 2 acordes por compás (blancas en tiempos 1 y 3).
+  - [x] 4 acordes por compás (negras en cada tiempo).
+  - [x] Acorde quebrado / Arpegio (corcheas ascendentes o ascendente-descendente).
+  - [x] Bajo Alberti (`bajo – agudo – medio – agudo`).
+- [x] Implementar conducción de voces (*voice leading*) para minimizar saltos entre compases.
+- [x] Implementar `melodyHarmonizer.ts`: puntuación diatónica con `tonal` (`Key.majorKey` / `Key.minorKey`).
+- [x] Añadir heurísticas de peso en tiempos fuertes y transiciones naturales (`V → I`, `IV → V`, `ii → V`).
+- [x] Devolver top 2–3 candidatos de acorde por compás.
+- [x] Crear UI de revisión/edición de cifrado sobre el pentagrama y selector de patrón de acompañamiento.
+- [x] **Entregable Sprint 3:** Sustitución/generación de mano izquierda desde acordes existentes y armonización automática de melodías.
 
 ### Sprint 4: Práctica, Retoque Manual, Exportación y Soporte ABC
 - [ ] Implementar herramienta independiente de **Transposición de Tonalidad** (notas y acordes).

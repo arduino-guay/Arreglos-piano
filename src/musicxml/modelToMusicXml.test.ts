@@ -132,6 +132,87 @@ describe('serializarMusicXml', () => {
     expect(recuperado.measures[0].chords?.[1].startBeat).toBe(2)
   })
 
+  it('agrupa corcheas por pulso con etiquetas beam', () => {
+    const modelo: ScoreModel = {
+      title: 'Corcheas',
+      tempoBpm: 100,
+      measures: [
+        {
+          number: 1,
+          timeSignature: [3, 4],
+          keySignature: 'C',
+          events: [61, 66, 68, 69, 68, 66].map((midi, indice) => ({
+            id: `n${indice + 1}`,
+            midi,
+            pitchName: `C${indice + 4}`,
+            startBeat: indice * 0.5,
+            durationBeats: 0.5,
+            voice: 1,
+            hand: 'right' as const,
+          })),
+        },
+      ],
+    }
+
+    const doc = new DOMParser().parseFromString(serializarMusicXml(modelo), 'application/xml')
+    const notes = Array.from(doc.getElementsByTagName('note')).filter(
+      (note) => note.getElementsByTagName('pitch').length > 0,
+    )
+    expect(notes).toHaveLength(6)
+    expect(
+      notes.map((note) =>
+        Array.from(note.getElementsByTagName('beam')).map(
+          (beam) => `${beam.getAttribute('number')}:${beam.textContent}`,
+        ),
+      ),
+    ).toEqual([
+      ['1:begin'],
+      ['1:end'],
+      ['1:begin'],
+      ['1:end'],
+      ['1:begin'],
+      ['1:end'],
+    ])
+  })
+
+  it('genera dos niveles de plica para semicorcheas', () => {
+    const modelo: ScoreModel = {
+      title: 'Semicorcheas',
+      tempoBpm: 100,
+      measures: [
+        {
+          number: 1,
+          timeSignature: [2, 4],
+          keySignature: 'C',
+          events: [0, 0.25].map((startBeat, indice) => ({
+            id: `s${indice + 1}`,
+            midi: 60 + indice,
+            pitchName: indice === 0 ? 'C4' : 'D4',
+            startBeat,
+            durationBeats: 0.25,
+            voice: 1,
+            hand: 'right' as const,
+          })),
+        },
+      ],
+    }
+
+    const doc = new DOMParser().parseFromString(serializarMusicXml(modelo), 'application/xml')
+    const notes = Array.from(doc.getElementsByTagName('note')).filter(
+      (note) => note.getElementsByTagName('pitch').length > 0,
+    )
+    expect(
+      notes.map((note) =>
+        Array.from(note.getElementsByTagName('beam')).map(
+          (beam) => `${beam.getAttribute('number')}:${beam.textContent}`,
+        ),
+      ),
+    ).toEqual([
+      ['1:begin', '2:begin'],
+      ['1:end', '2:end'],
+    ])
+  })
+
   it('serializa figuras con tresillo usando time-modification', () => {
     const modelo: ScoreModel = {
       title: 'Tresillo',

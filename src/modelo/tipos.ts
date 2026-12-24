@@ -77,3 +77,6 @@ export interface ScoreModel {
  * Factor de velocidad de reproducción permitido (sin alterar la afinación).
  */
 export type VelocidadReproduccion = (typeof VELOCIDADES_REPRODUCCION)[number]
+
+/** Vista activa de la partitura en el área principal. */
+export type VistaPartitura = 'original' | 'simplificada'

@@ -1,4 +1,5 @@
 import {
+  BEATS_POR_REDONDA,
   CANTIDAD_PENTAGRAMAS_PIANO,
   DECIMALES_TEMPO,
   DIVISIONES_POR_NEGRA_SERIALIZACION,
@@ -15,6 +16,7 @@ import {
   SUFIJO_A_TIPO_ACORDE,
   TIPO_ACORDE_DESCONOCIDO,
   TIPO_FIGURA_GRACIA,
+  TOLERANCIA_METRICA_BEATS,
   VERSION_MUSICXML,
   VOZ_DEFECTO,
 } from '../modelo/constantes'
@@ -45,6 +47,31 @@ interface AcordeDescompuesto {
   pasoBajo?: string
   alteracionBajo?: number
 }
+
+type ValorBeam = 'begin' | 'continue' | 'end' | 'forward hook' | 'backward hook'
+
+interface EtiquetaBeam {
+  numero: number
+  valor: ValorBeam
+}
+
+interface ElementoBeam {
+  evento: NoteEvent
+  inicio: number
+  duracion: number
+  nivelBeam: number
+}
+
+/** Número de plicas unidas por cada tipo de figura (corchea = 1, semicorchea = 2...). */
+const BEAMS_POR_TIPO_FIGURA: Record<string, number> = {
+  eighth: 1,
+  '16th': 2,
+  '32nd': 3,
+  '64th': 4,
+}
+
+const DENOMINADOR_COMPUESTO_BEAM = 8
+const MULTIPLO_COMPUESTO_BEAM = 3
 
 /** Escapa caracteres reservados para insertarlos en texto XML. */
 function escaparXml(texto: string): string {
@@ -112,9 +139,16 @@ function escribirFigura(figura: FiguraMusical): string {
  * @param voz Voz del bloque (coincide con `evento.voice`).
  * @param pentagrama Número de pentagrama MusicXML (1 derecha, 2 izquierda).
  * @param esAcorde Añade `<chord/>` para notas simultáneas del mismo inicio.
+ * @param beams Etiquetas `<beam>` que agrupan la nota con figuras vecinas.
  * @returns XML de la nota.
  */
-function escribirNota(evento: NoteEvent, voz: number, pentagrama: number, esAcorde: boolean): string {
+function escribirNota(
+  evento: NoteEvent,
+  voz: number,
+  pentagrama: number,
+  esAcorde: boolean,
+  beams: readonly EtiquetaBeam[] = [],
+): string {
   const partes: string[] = ['<note>']
   if (evento.isGraceNote) partes.push('<grace/>')
   if (esAcorde) partes.push('<chord/>')
@@ -140,6 +174,9 @@ function escribirNota(evento: NoteEvent, voz: number, pentagrama: number, esAcor
   partes.push(`<voice>${voz}</voice>`)
   partes.push(escribirFigura(figura))
   partes.push(`<staff>${pentagrama}</staff>`)
+  for (const beam of beams) {
+    partes.push(`<beam number="${beam.numero}">${beam.valor}</beam>`)
+  }
 
   if (!evento.isGraceNote && (evento.tieStart || evento.tieStop)) {
     partes.push('<notations>')
@@ -199,14 +236,183 @@ function ordenarEventosVoz(eventos: NoteEvent[]): NoteEvent[] {
 }
 
 /**
+ * Calcula la duración de un grupo de plicas según la indicación de compás.
+ * En compases simples agrupa por pulso; en compuestos (6/8, 9/8, 12/8, 3/8)
+ * agrupa por pulso con puntillo para formar grupos de tres corcheas.
+ * @param indicacionCompas [numerador, denominador] vigente.
+ * @returns Duración del grupo en negras.
+ */
+function duracionGrupoBeam([numerador, denominador]: [number, number]): number {
+  const pulso = BEATS_POR_REDONDA / denominador
+  const esCompuesto =
+    denominador === DENOMINADOR_COMPUESTO_BEAM &&
+    numerador % MULTIPLO_COMPUESTO_BEAM === 0
+  return esCompuesto ? pulso * MULTIPLO_COMPUESTO_BEAM : pulso
+}
+
+/**
+ * Deduce la figura con la que se escribirá un evento del modelo.
+ * @param evento Nota a analizar.
+ * @returns Figura musical equivalente.
+ */
+function figuraDeEvento(evento: NoteEvent): FiguraMusical {
+  if (evento.isGraceNote) {
+    return { tipo: TIPO_FIGURA_GRACIA, puntillo: false, tresillo: false }
+  }
+  const duracion = Math.max(MINIMA_DURACION_DIVISIONES, beatsADivisiones(evento.durationBeats))
+  return deducirFigura(duracion)
+}
+
+/**
+ * Construye la secuencia de ataques de una voz tomando como representante de
+ * cada acorde la nota base (la de mayor duración, que es la que recibe `<beam>`).
+ * @param eventos Eventos de la voz.
+ * @returns Ataques ordenados con su nivel de plica.
+ */
+function construirElementosBeam(eventos: NoteEvent[]): ElementoBeam[] {
+  const normales = eventos
+    .filter((evento) => !evento.isGraceNote)
+    .sort(
+      (a, b) =>
+        a.startBeat - b.startBeat ||
+        b.durationBeats - a.durationBeats ||
+        a.midi - b.midi,
+    )
+  const elementos: ElementoBeam[] = []
+  for (const evento of normales) {
+    const ultimo = elementos[elementos.length - 1]
+    if (ultimo && Math.abs(ultimo.inicio - evento.startBeat) <= TOLERANCIA_METRICA_BEATS) {
+      continue
+    }
+    const figura = figuraDeEvento(evento)
+    elementos.push({
+      evento,
+      inicio: evento.startBeat,
+      duracion: evento.durationBeats,
+      nivelBeam: BEAMS_POR_TIPO_FIGURA[figura.tipo] ?? 0,
+    })
+  }
+  return elementos
+}
+
+/**
+ * Añade una etiqueta `<beam>` a la lista de un evento.
+ * @param mapa Etiquetas acumuladas por evento.
+ * @param evento Evento al que pertenece la etiqueta.
+ * @param numero Nivel de plica (1 = corchea, 2 = semicorchea...).
+ * @param valor Estado de la plica en esa nota.
+ */
+function agregarBeam(
+  mapa: Map<NoteEvent, EtiquetaBeam[]>,
+  evento: NoteEvent,
+  numero: number,
+  valor: ValorBeam,
+): void {
+  const existentes = mapa.get(evento)
+  if (existentes) existentes.push({ numero, valor })
+  else mapa.set(evento, [{ numero, valor }])
+}
+
+/**
+ * Asigna las etiquetas `begin`, `continue`, `end` o ganchos a un grupo de
+ * ataques que se beaméa junto. Los niveles superiores al primero solo se
+ * dibujan donde hay al menos dos figuras consecutivas que los necesiten;
+ * una figura aislada recibe un gancho hacia delante o hacia atrás.
+ * @param grupo Ataques del mismo grupo de plicas (al menos dos).
+ * @param resultado Etiquetas acumuladas por evento.
+ */
+function asignarBeamsGrupo(
+  grupo: ElementoBeam[],
+  resultado: Map<NoteEvent, EtiquetaBeam[]>,
+): void {
+  const nivelMaximo = Math.max(...grupo.map((elemento) => elemento.nivelBeam))
+  for (let nivel = 1; nivel <= nivelMaximo; nivel += 1) {
+    let indice = 0
+    while (indice < grupo.length) {
+      if (grupo[indice].nivelBeam < nivel) {
+        indice += 1
+        continue
+      }
+      let fin = indice
+      while (fin + 1 < grupo.length && grupo[fin + 1].nivelBeam >= nivel) {
+        fin += 1
+      }
+      if (fin > indice) {
+        for (let posicion = indice; posicion <= fin; posicion += 1) {
+          const valor: ValorBeam =
+            posicion === indice ? 'begin' : posicion === fin ? 'end' : 'continue'
+          agregarBeam(resultado, grupo[posicion].evento, nivel, valor)
+        }
+      } else {
+        const valor: ValorBeam = indice === grupo.length - 1 ? 'backward hook' : 'forward hook'
+        agregarBeam(resultado, grupo[indice].evento, nivel, valor)
+      }
+      indice = fin + 1
+    }
+  }
+}
+
+/**
+ * Calcula las agrupaciones de plicas de una voz completa. Los grupos nunca
+ * cruzan un silencio ni el límite de pulso o pulso compuesto del compás.
+ * @param eventos Eventos de la voz.
+ * @param indicacionCompas Indicación de compás vigente.
+ * @returns Etiquetas `<beam>` por evento (los eventos sin plica no aparecen).
+ */
+function calcularBeamsVoz(
+  eventos: NoteEvent[],
+  indicacionCompas: [number, number],
+): Map<NoteEvent, EtiquetaBeam[]> {
+  const duracionGrupo = duracionGrupoBeam(indicacionCompas)
+  const elementos = construirElementosBeam(eventos)
+  const resultado = new Map<NoteEvent, EtiquetaBeam[]>()
+  let grupoActual: ElementoBeam[] = []
+  const cerrarGrupo = (): void => {
+    if (grupoActual.length >= 2) asignarBeamsGrupo(grupoActual, resultado)
+    grupoActual = []
+  }
+
+  let finAnterior = -Infinity
+  let indiceGrupoPulso = -1
+  for (const elemento of elementos) {
+    const inicio = elemento.inicio
+    const fin = inicio + elemento.duracion
+    if (elemento.nivelBeam === 0) {
+      cerrarGrupo()
+      finAnterior = fin
+      continue
+    }
+
+    const grupoPulso = Math.floor((inicio + TOLERANCIA_METRICA_BEATS) / duracionGrupo)
+    const contiguo =
+      grupoActual.length > 0 &&
+      Math.abs(inicio - finAnterior) <= TOLERANCIA_METRICA_BEATS &&
+      grupoPulso === indiceGrupoPulso
+    if (grupoActual.length > 0 && !contiguo) cerrarGrupo()
+    if (grupoActual.length === 0) indiceGrupoPulso = grupoPulso
+    grupoActual.push(elemento)
+    finAnterior = fin
+  }
+  cerrarGrupo()
+  return resultado
+}
+
+/**
  * Escribe una voz completa rellenando con silencios los huecos hasta la métrica del compás.
  * @param bloque Notas de una mano y voz.
  * @param totalDivisiones Duración total del compás en divisiones.
  * @param pentagrama Número de pentagrama.
+ * @param indicacionCompas Indicación de compás para agrupar las plicas.
  * @returns XML concatenado de las notas y silencios de la voz.
  */
-function escribirVoz(bloque: BloqueVoz, totalDivisiones: number, pentagrama: number): string {
+function escribirVoz(
+  bloque: BloqueVoz,
+  totalDivisiones: number,
+  pentagrama: number,
+  indicacionCompas: [number, number],
+): string {
   const eventos = ordenarEventosVoz(bloque.eventos)
+  const beams = calcularBeamsVoz(bloque.eventos, indicacionCompas)
   const partes: string[] = []
   let cursor = 0
   let indice = 0
@@ -239,7 +445,8 @@ function escribirVoz(bloque: BloqueVoz, totalDivisiones: number, pentagrama: num
     normales.forEach((evento, posicion) => {
       const duracion = Math.max(MINIMA_DURACION_DIVISIONES, beatsADivisiones(evento.durationBeats))
       duracionMaxima = Math.max(duracionMaxima, duracion)
-      partes.push(escribirNota(evento, bloque.voz, pentagrama, posicion > 0))
+      const beamsEvento = posicion > 0 ? [] : beams.get(evento) ?? []
+      partes.push(escribirNota(evento, bloque.voz, pentagrama, posicion > 0, beamsEvento))
     })
 
     cursor += duracionMaxima
@@ -433,7 +640,7 @@ function escribirCompas(
     if (posicion > 0) partes.push(`<backup><duration>${totalDivisiones}</duration></backup>`)
     partes.push(
       bloque
-        ? escribirVoz(bloque, totalDivisiones, pentagrama)
+        ? escribirVoz(bloque, totalDivisiones, pentagrama, compas.timeSignature)
         : escribirCompasVacio(pentagrama, totalDivisiones),
     )
   })

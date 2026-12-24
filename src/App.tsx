@@ -1,5 +1,14 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import ejemploPianoXml from './ejemplos/ejemploPiano.musicxml?raw'
+import {
+  chordToAccompaniment,
+  OPCIONES_ACOMPANAMIENTO_DEFECTO,
+  type CantidadNotasAcorde,
+  type ModoManoIzquierda,
+  type PatronAcompanamiento,
+} from './acompanamiento/chordToAccompaniment'
+import { diagnosticarDificultad } from './analisis/diagnostico'
+import { aplicarPropuestaArmonica, armonizarMelodia } from './armonia/melodyHarmonizer'
 import { construirLineaDeTiempo } from './audio/lineaDeTiempo'
 import { useReproductor } from './audio/useReproductor'
 import { CabeceraAplicacion } from './componentes/CabeceraAplicacion'
@@ -8,10 +17,21 @@ import { PanelControl } from './componentes/PanelControl'
 import { VisorPartitura } from './componentes/VisorPartitura'
 import { VELOCIDAD_REPRODUCCION_DEFECTO } from './modelo/constantes'
 import { formatearDuracion } from './modelo/formato'
-import type { ScoreModel, VelocidadReproduccion } from './modelo/tipos'
+import type { ScoreModel, VelocidadReproduccion, VistaPartitura } from './modelo/tipos'
 import { serializarMusicXml } from './musicxml/modelToMusicXml'
 import { leerMusicXmlDeArchivo } from './musicxml/archivoMusicXml'
 import { parsearMusicXml } from './musicxml/musicXmlToModel'
+import {
+  aplicarPerfil,
+  clonarReglasPerfil,
+  MANOS_ACTIVAS_DEFECTO,
+  obtenerPerfilDificultad,
+  PERFILES_DIFICULTAD,
+  type IdPerfilDificultad,
+  type IdRegla,
+  type ManosActivas,
+  type ReglasActivas,
+} from './simplificacion/perfiles'
 import { validarIntegridadMetrica, type ResultadoValidacionMetrica } from './validacion/validadorMetrico'
 
 interface EstadoCarga {
@@ -68,25 +88,172 @@ function App() {
     VELOCIDAD_REPRODUCCION_DEFECTO,
   )
   const [colorearNotas, setColorearNotas] = useState(false)
-  const reproductor = useReproductor(estado.partitura, velocidad)
+  const [idPerfil, setIdPerfil] = useState<IdPerfilDificultad>('original')
+  const [reglasActivas, setReglasActivas] = useState<ReglasActivas>(() =>
+    clonarReglasPerfil(obtenerPerfilDificultad('original')),
+  )
+  const [manosActivas, setManosActivas] = useState<ManosActivas>(MANOS_ACTIVAS_DEFECTO)
+  const [vista, setVista] = useState<VistaPartitura>('original')
+  const [acompanamientoActivo, setAcompanamientoActivo] = useState(false)
+  const [patronAcompanamiento, setPatronAcompanamiento] = useState<PatronAcompanamiento>(
+    OPCIONES_ACOMPANAMIENTO_DEFECTO.patron,
+  )
+  const [cantidadNotasAcorde, setCantidadNotasAcorde] = useState<CantidadNotasAcorde>(
+    OPCIONES_ACOMPANAMIENTO_DEFECTO.cantidadNotas,
+  )
+  const [modoAcompanamiento, setModoAcompanamiento] = useState<ModoManoIzquierda>(
+    OPCIONES_ACOMPANAMIENTO_DEFECTO.modo,
+  )
+  const [seleccionCifrado, setSeleccionCifrado] = useState<Record<number, string>>({})
 
   const partitura = estado.partitura
-  const validacion = estado.validacion
-  const totalCompases = partitura?.measures.length ?? 0
-  const totalNotas = partitura
-    ? partitura.measures.reduce((suma, compas) => suma + compas.events.length, 0)
+  const tieneAcordes = useMemo(
+    () => partitura?.measures.some((compas) => (compas.chords?.length ?? 0) > 0) ?? false,
+    [partitura],
+  )
+  const tieneManoIzquierda = useMemo(
+    () =>
+      partitura?.measures.some((compas) =>
+        compas.events.some((evento) => evento.hand === 'left'),
+      ) ?? false,
+    [partitura],
+  )
+  const perfilActivo = useMemo(() => obtenerPerfilDificultad(idPerfil), [idPerfil])
+  const partituraSimplificada = useMemo(
+    () => (partitura ? aplicarPerfil(partitura, perfilActivo, reglasActivas, manosActivas) : null),
+    [partitura, perfilActivo, reglasActivas, manosActivas],
+  )
+  const propuestasArmonicas = useMemo(
+    () =>
+      partituraSimplificada && acompanamientoActivo
+        ? armonizarMelodia(partituraSimplificada)
+        : [],
+    [partituraSimplificada, acompanamientoActivo],
+  )
+  const partituraConAcompanamiento = useMemo(() => {
+    if (!partituraSimplificada) return null
+    if (!acompanamientoActivo) return partituraSimplificada
+    const partituraArmonizada = aplicarPropuestaArmonica(
+      partituraSimplificada,
+      propuestasArmonicas,
+      seleccionCifrado,
+    )
+    return chordToAccompaniment(partituraArmonizada, {
+      patron: patronAcompanamiento,
+      cantidadNotas: cantidadNotasAcorde,
+      modo: modoAcompanamiento,
+    })
+  }, [
+    partituraSimplificada,
+    acompanamientoActivo,
+    propuestasArmonicas,
+    seleccionCifrado,
+    patronAcompanamiento,
+    cantidadNotasAcorde,
+    modoAcompanamiento,
+  ])
+  const diagnosticoOriginal = useMemo(
+    () => (partitura ? diagnosticarDificultad(partitura) : null),
+    [partitura],
+  )
+  const diagnosticoSimplificado = useMemo(
+    () =>
+      partituraConAcompanamiento
+        ? diagnosticarDificultad(partituraConAcompanamiento)
+        : null,
+    [partituraConAcompanamiento],
+  )
+  const partituraVista = vista === 'simplificada' ? partituraConAcompanamiento : partitura
+  const validacion =
+    partituraVista && partituraVista === partitura
+      ? estado.validacion
+      : partituraVista
+        ? validarIntegridadMetrica(partituraVista)
+        : null
+  const xmlVista = useMemo(() => {
+    if (!partituraVista) return ''
+    return vista === 'original' && estado.xmlOriginal
+      ? estado.xmlOriginal
+      : serializarMusicXml(partituraVista)
+  }, [partituraVista, vista, estado.xmlOriginal])
+
+  const reproductor = useReproductor(partituraVista, velocidad)
+  const totalCompases = partituraVista?.measures.length ?? 0
+  const totalNotas = partituraVista
+    ? partituraVista.measures.reduce((suma, compas) => suma + compas.events.length, 0)
     : 0
   const compasesValidos = validacion
     ? validacion.compases.filter((compas) => compas.esValido).length
     : 0
-  const duracionTotalSegundos = partitura
-    ? construirLineaDeTiempo(partitura, velocidad).duracionTotalSegundos
+  const duracionTotalSegundos = partituraVista
+    ? construirLineaDeTiempo(partituraVista, velocidad).duracionTotalSegundos
     : 0
+
+  /** Cambia de perfil y restablece las reglas activas a las de ese perfil. */
+  const cambiarPerfil = (nuevoId: IdPerfilDificultad): void => {
+    const perfil = obtenerPerfilDificultad(nuevoId)
+    setIdPerfil(nuevoId)
+    setReglasActivas(clonarReglasPerfil(perfil))
+    setSeleccionCifrado({})
+    setVista(nuevoId === 'original' ? 'original' : 'simplificada')
+  }
+
+  /** Activa o desactiva una regla individual y muestra el resultado simplificado. */
+  const alternarRegla = (regla: IdRegla, activa: boolean): void => {
+    setReglasActivas((previas) => ({ ...previas, [regla]: activa }))
+    if (activa) setVista('simplificada')
+  }
+
+  /** Activa o desactiva una mano en las reglas y muestra el resultado simplificado. */
+  const alternarMano = (mano: keyof ManosActivas, activa: boolean): void => {
+    setManosActivas((previas) => ({ ...previas, [mano]: activa }))
+    if (activa) setVista('simplificada')
+  }
+
+  /** Activa el acompañamiento por acordes y muestra la vista resultante. */
+  const alternarAcompanamiento = (activo: boolean): void => {
+    setAcompanamientoActivo(activo)
+    if (activo) setVista('simplificada')
+  }
+
+  /** Cambia el patrón de acompañamiento y mantiene visible la vista resultante. */
+  const cambiarPatronAcompanamiento = (patron: PatronAcompanamiento): void => {
+    setPatronAcompanamiento(patron)
+    if (acompanamientoActivo) setVista('simplificada')
+  }
+
+  /** Cambia la cantidad de notas de cada acorde y mantiene visible la vista resultante. */
+  const cambiarCantidadNotasAcorde = (cantidad: CantidadNotasAcorde): void => {
+    setCantidadNotasAcorde(cantidad)
+    if (acompanamientoActivo) setVista('simplificada')
+  }
+
+  /** Cambia entre sustituir la mano izquierda o añadir una voz nueva. */
+  const cambiarModoAcompanamiento = (modo: ModoManoIzquierda): void => {
+    setModoAcompanamiento(modo)
+    if (acompanamientoActivo) setVista('simplificada')
+  }
+
+  /** Fija el cifrado elegido manualmente para un compás propuesto. */
+  const seleccionarCifrado = (indice: number, symbol: string): void => {
+    setSeleccionCifrado((previa) => ({ ...previa, [indice]: symbol }))
+    setVista('simplificada')
+  }
+
+  /** Descarta las elecciones manuales y vuelve a la sugerencia global del armonizador. */
+  const aceptarSugerenciaCifrado = (): void => {
+    setSeleccionCifrado({})
+    setVista('simplificada')
+  }
 
   /** Lee el archivo seleccionado (XML plano o MXL comprimido) y actualiza el estado. */
   const manejarArchivo = (archivo: File): void => {
     void leerMusicXmlDeArchivo(archivo)
-      .then((contenido) => setEstado(analizarXml(contenido, archivo.name)))
+      .then((contenido) => {
+        setEstado(analizarXml(contenido, archivo.name))
+        setAcompanamientoActivo(false)
+        setSeleccionCifrado({})
+      })
       .catch((fallo: unknown) => {
         setEstado({
           nombreArchivo: archivo.name,
@@ -102,15 +269,16 @@ function App() {
       })
   }
 
-  /** Descarga el MusicXML generado desde el modelo interno como archivo. */
+  /** Descarga el MusicXML de la vista activa como archivo. */
   const descargarMusicXml = (): void => {
-    if (!estado.xmlReserializado) return
-    const blob = new Blob([estado.xmlReserializado], { type: 'application/xml' })
+    if (!xmlVista) return
+    const blob = new Blob([xmlVista], { type: 'application/xml' })
     const url = URL.createObjectURL(blob)
     const nombreBase = estado.nombreArchivo.replace(/\.[^.]+$/, '')
+    const sufijo = vista === 'simplificada' ? '.simplificada' : '.serializado'
     const enlace = document.createElement('a')
     enlace.href = url
-    enlace.download = `${nombreBase || 'partitura'}.serializado.musicxml`
+    enlace.download = `${nombreBase || 'partitura'}${sufijo}.musicxml`
     enlace.click()
     URL.revokeObjectURL(url)
   }
@@ -118,42 +286,76 @@ function App() {
   return (
     <div className="aplicacion">
       <CabeceraAplicacion
-        partitura={partitura}
+        partitura={partituraVista}
         nombreArchivo={estado.nombreArchivo}
-        hayMusicXml={Boolean(estado.xmlReserializado)}
+        hayMusicXml={Boolean(xmlVista)}
+        reproduciendo={reproductor.reproduciendo}
+        cargandoAudio={reproductor.cargando}
+        errorAudio={reproductor.error}
+        velocidad={velocidad}
+        colorearNotas={colorearNotas}
         onCargarArchivo={manejarArchivo}
         onDescargarMusicXml={descargarMusicXml}
+        onAlternarReproduccion={() => void reproductor.alternar()}
+        onCambiarVelocidad={setVelocidad}
+        onCambiarColoreado={setColorearNotas}
       />
 
       <div className="cuerpo">
         <PanelControl
-          partitura={partitura}
-          validacion={validacion}
-          reproduciendo={reproductor.reproduciendo}
-          cargandoAudio={reproductor.cargando}
-          errorAudio={reproductor.error}
-          velocidad={velocidad}
-          duracionTotalSegundos={duracionTotalSegundos}
-          colorearNotas={colorearNotas}
-          onAlternarReproduccion={() => void reproductor.alternar()}
-          onCambiarVelocidad={setVelocidad}
-          onCambiarColoreado={setColorearNotas}
+          partitura={partituraVista}
+          vista={vista}
+          perfiles={PERFILES_DIFICULTAD}
+          perfilActivo={perfilActivo}
+          reglasActivas={reglasActivas}
+          manosActivas={manosActivas}
+          tieneAcordes={tieneAcordes}
+          tieneManoIzquierda={tieneManoIzquierda}
+          acompanamientoActivo={acompanamientoActivo}
+          patronAcompanamiento={patronAcompanamiento}
+          cantidadNotasAcorde={cantidadNotasAcorde}
+          modoAcompanamiento={modoAcompanamiento}
+          propuestasArmonicas={propuestasArmonicas}
+          seleccionCifrado={seleccionCifrado}
+          onCambiarPerfil={cambiarPerfil}
+          onAlternarRegla={alternarRegla}
+          onAlternarMano={alternarMano}
+          onAlternarAcompanamiento={alternarAcompanamiento}
+          onCambiarPatron={cambiarPatronAcompanamiento}
+          onCambiarCantidadNotas={cambiarCantidadNotasAcorde}
+          onCambiarModo={cambiarModoAcompanamiento}
+          onSeleccionarCifrado={seleccionarCifrado}
+          onAceptarSugerencia={aceptarSugerenciaCifrado}
         />
 
         <main className="principal">
           <div className="barra">
             <div className="vistas">
-              <span className="vista activa" aria-current="page">
+              <button
+                type="button"
+                className={`vista${vista === 'original' ? ' activa' : ''}`}
+                aria-pressed={vista === 'original'}
+                onClick={() => setVista('original')}
+              >
                 Original
-              </span>
+              </button>
+              <button
+                type="button"
+                className={`vista${vista === 'simplificada' ? ' activa' : ''}`}
+                aria-pressed={vista === 'simplificada'}
+                onClick={() => setVista('simplificada')}
+              >
+                Simplificada
+              </button>
             </div>
             <div className="rango">
-              {partitura ? (
+              {partituraVista ? (
                 <>
                   <b>
                     Compases 1–{totalCompases}
                   </b>{' '}
-                  de {totalCompases} · vista original
+                  de {totalCompases} · vista{' '}
+                  {vista === 'simplificada' ? 'simplificada' : 'original'}
                 </>
               ) : (
                 'Sin partitura'
@@ -163,20 +365,21 @@ function App() {
 
           <div className="marco">
             <section className="hoja" aria-label="Partitura">
-              {partitura ? (
+              {partituraVista ? (
                 <>
                   <div className="cabecera-obra">
                     <div>
-                      <h1>{partitura.title}</h1>
+                      <h1>{partituraVista.title}</h1>
                       <p>
-                        {estado.nombreArchivo} · {totalCompases} compases · MusicXML original
+                        {estado.nombreArchivo} · {totalCompases} compases ·{' '}
+                        {vista === 'simplificada' ? 'Arreglo simplificado' : 'MusicXML original'}
                       </p>
                     </div>
-                    <div className="sello">Edición de estudio · Original</div>
+                    <div className="sello">Edición de estudio · {perfilActivo.nombre}</div>
                   </div>
 
                   <VisorPartitura
-                    xml={estado.xmlOriginal}
+                    xml={xmlVista}
                     reproduciendo={reproductor.reproduciendo}
                     obtenerPosicionBeats={reproductor.obtenerPosicionBeats}
                     colorearNotas={colorearNotas}
@@ -207,7 +410,12 @@ function App() {
               )}
             </section>
 
-            <NotasMargen partitura={partitura} validacion={validacion} />
+            <NotasMargen
+              partitura={partituraVista}
+              validacion={validacion}
+              diagnosticoOriginal={diagnosticoOriginal}
+              diagnosticoSimplificado={diagnosticoSimplificado}
+            />
           </div>
         </main>
       </div>
