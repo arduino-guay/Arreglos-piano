@@ -4,10 +4,11 @@ import type { ScoreModel } from '../modelo/tipos'
 const iniciarPiano = vi.fn()
 const detenerPiano = vi.fn()
 const liberarPiano = vi.fn()
+const estadoPiano = vi.hoisted(() => ({ ready: Promise.resolve() as Promise<void> }))
 
 vi.mock('smplr', () => ({
   SplendidGrandPiano: vi.fn(() => ({
-    ready: Promise.resolve(),
+    ready: estadoPiano.ready,
     start: iniciarPiano,
     stop: detenerPiano,
     dispose: liberarPiano,
@@ -84,6 +85,7 @@ describe('MotorReproduccion', () => {
     iniciarPiano.mockClear()
     detenerPiano.mockClear()
     liberarPiano.mockClear()
+    estadoPiano.ready = Promise.resolve()
   })
 
   afterEach(() => {
@@ -127,6 +129,22 @@ describe('MotorReproduccion', () => {
     vi.advanceTimersByTime(1550)
     expect(motor.estaReproduciendo()).toBe(false)
     expect(alTerminar).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancela el inicio si se detiene durante la carga del piano', async () => {
+    let resolverCarga: () => void = () => {}
+    estadoPiano.ready = new Promise<void>((resolver) => {
+      resolverCarga = resolver
+    })
+
+    const motor = new MotorReproduccion()
+    const reproduccion = motor.reproducir(partitura, 1)
+    motor.detener()
+    resolverCarga()
+    await reproduccion
+
+    expect(iniciarPiano).not.toHaveBeenCalled()
+    expect(motor.estaReproduciendo()).toBe(false)
   })
 
   it('cambia la velocidad en caliente manteniendo las alturas MIDI', async () => {

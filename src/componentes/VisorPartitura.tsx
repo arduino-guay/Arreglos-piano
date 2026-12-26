@@ -117,9 +117,10 @@ export function VisorPartitura({
   }, [listo, colorearNotas, xml])
 
   useEffect(() => {
-    if (!listo || !reproduciendo) return
+    // Mientras el nuevo XML carga, `listo` puede seguir en true y `cursor` aún no existir.
+    if (!listo || !reproduciendo || xmlCargadoRef.current !== xml) return
     const osmd = osmdRef.current
-    if (!osmd) return
+    if (!osmd?.cursor) return
 
     const pasos = pasosCursorRef.current
     let indiceActual = 0
@@ -131,9 +132,9 @@ export function VisorPartitura({
 
     /** Alinea el cursor de OSMD con el pulso actual de la reproducción. */
     const sincronizar = (): void => {
-      if (!activo) return
       // Se vuelve a leer el cursor en cada cuadro: render() puede recrearlo al cambiar opciones.
       const cursor = osmd.cursor
+      if (!activo || !cursor) return
       const objetivo = buscarIndicePaso(pasos, obtenerPosicionBeats())
       if (objetivo < indiceActual) {
         cursor.reset()
@@ -151,7 +152,8 @@ export function VisorPartitura({
     return () => {
       activo = false
       window.cancelAnimationFrame(cuadro)
-      osmd.cursor.hide()
+      // El efecto de XML puede destruir OSMD antes de este cleanup, dejando `cursor` sin definir.
+      osmd.cursor?.hide()
     }
   }, [listo, reproduciendo, obtenerPosicionBeats, xml])
 

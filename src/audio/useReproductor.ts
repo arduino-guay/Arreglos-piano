@@ -64,7 +64,7 @@ export function useReproductor(
     setCargando(true)
     try {
       await motor.reproducir(partitura, velocidad)
-      setReproduciendo(true)
+      setReproduciendo(motor.estaReproduciendo())
     } catch (fallo) {
       const detalle = fallo instanceof Error ? fallo.message : 'error desconocido'
       setError(`No se pudo cargar el piano: ${detalle}`)

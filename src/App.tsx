@@ -245,8 +245,14 @@ function App() {
     ? construirLineaDeTiempo(partituraVista, velocidad).duracionTotalSegundos
     : 0
 
+  /** Detiene la reproducción antes de aplicar cambios que recomponen la partitura o el MusicXML. */
+  const detenerAntesDeCambiar = (): void => {
+    if (reproductor.reproduciendo || reproductor.cargando) reproductor.detener()
+  }
+
   /** Cambia de perfil y restablece las reglas activas a las de ese perfil. */
   const cambiarPerfil = (nuevoId: IdPerfilDificultad): void => {
+    detenerAntesDeCambiar()
     const perfil = obtenerPerfilDificultad(nuevoId)
     setIdPerfil(nuevoId)
     setReglasActivas(clonarReglasPerfil(perfil))
@@ -256,18 +262,21 @@ function App() {
 
   /** Activa o desactiva una regla individual y muestra el resultado simplificado. */
   const alternarRegla = (regla: IdRegla, activa: boolean): void => {
+    detenerAntesDeCambiar()
     setReglasActivas((previas) => ({ ...previas, [regla]: activa }))
     if (activa) setVista('simplificada')
   }
 
   /** Activa o desactiva una mano en las reglas y muestra el resultado simplificado. */
   const alternarMano = (mano: keyof ManosActivas, activa: boolean): void => {
+    detenerAntesDeCambiar()
     setManosActivas((previas) => ({ ...previas, [mano]: activa }))
     if (activa) setVista('simplificada')
   }
 
   /** Activa el acompañamiento por acordes y muestra la vista resultante. */
   const alternarAcompanamiento = (activo: boolean): void => {
+    detenerAntesDeCambiar()
     setAcompanamientoActivo(activo)
     if (activo) {
       setAnotarAcordes(false)
@@ -277,12 +286,14 @@ function App() {
 
   /** Añade cifrado de acordes sobre el acompañamiento actual sin modificar las notas. */
   const alternarAnotarAcordes = (activo: boolean): void => {
+    detenerAntesDeCambiar()
     setAnotarAcordes(activo)
     if (activo) setVista('simplificada')
   }
 
   /** Cambia el patrón de acompañamiento y mantiene visible la vista resultante. */
   const cambiarPatronAcompanamiento = (patron: PatronAcompanamiento): void => {
+    detenerAntesDeCambiar()
     setPatronAcompanamiento(patron)
     setDensidadAcompanamiento(densidadDefectoParaPatron(patron))
     if (acompanamientoActivo) setVista('simplificada')
@@ -290,30 +301,35 @@ function App() {
 
   /** Cambia la cantidad de notas de cada acorde y mantiene visible la vista resultante. */
   const cambiarCantidadNotasAcorde = (cantidad: CantidadNotasAcorde): void => {
+    detenerAntesDeCambiar()
     setCantidadNotasAcorde(cantidad)
     if (acompanamientoActivo) setVista('simplificada')
   }
 
   /** Cambia la densidad de ataques por negra y mantiene visible la vista resultante. */
   const cambiarDensidadAcompanamiento = (densidad: DensidadAcompanamiento): void => {
+    detenerAntesDeCambiar()
     setDensidadAcompanamiento(densidad)
     if (acompanamientoActivo) setVista('simplificada')
   }
 
   /** Cambia entre sustituir la mano izquierda o añadir una voz nueva. */
   const cambiarModoAcompanamiento = (modo: ModoManoIzquierda): void => {
+    detenerAntesDeCambiar()
     setModoAcompanamiento(modo)
     if (acompanamientoActivo) setVista('simplificada')
   }
 
   /** Fija el cifrado elegido manualmente para un compás propuesto. */
   const seleccionarCifrado = (indice: number, symbol: string): void => {
+    detenerAntesDeCambiar()
     setSeleccionCifrado((previa) => ({ ...previa, [indice]: symbol }))
     setVista('simplificada')
   }
 
   /** Descarta las elecciones manuales y vuelve a la sugerencia global del armonizador. */
   const aceptarSugerenciaCifrado = (): void => {
+    detenerAntesDeCambiar()
     setSeleccionCifrado({})
     setVista('simplificada')
   }
@@ -328,6 +344,7 @@ function App() {
   /** Guarda los metadatos editados de la obra; el título vacío vuelve al valor por defecto. */
   const guardarEdicionObra = (evento: FormEvent<HTMLFormElement>): void => {
     evento.preventDefault()
+    detenerAntesDeCambiar()
     setTituloEditado(tituloBorrador.trim() || TITULO_DEFECTO)
     setSubtituloEditado(subtituloBorrador.trim())
     setEditandoObra(false)
@@ -339,8 +356,15 @@ function App() {
     setVistaImpresion(true)
   }
 
+  /** Cambia la vista activa deteniendo antes la reproducción para evitar re-renderizar OSMD en marcha. */
+  const cambiarVista = (nuevaVista: VistaPartitura): void => {
+    detenerAntesDeCambiar()
+    setVista(nuevaVista)
+  }
+
   /** Cambia el transporte en semitonos dentro del rango permitido y limpia cifrados manuales. */
   const cambiarTransposicion = (nuevoDesplazamiento: number): void => {
+    detenerAntesDeCambiar()
     const limitado = Math.max(
       SEMITONOS_TRANSPOSICION_MINIMOS,
       Math.min(SEMITONOS_TRANSPOSICION_MAXIMOS, nuevoDesplazamiento),
@@ -351,6 +375,7 @@ function App() {
 
   /** Lee el archivo seleccionado (XML plano o MXL comprimido) y actualiza el estado. */
   const manejarArchivo = (archivo: File): void => {
+    detenerAntesDeCambiar()
     void leerMusicXmlDeArchivo(archivo)
       .then((contenido) => {
         setEstado(analizarXml(contenido, archivo.name))
@@ -463,7 +488,7 @@ function App() {
                 type="button"
                 className={`vista${vista === 'original' ? ' activa' : ''}`}
                 aria-pressed={vista === 'original'}
-                onClick={() => setVista('original')}
+                onClick={() => cambiarVista('original')}
               >
                 Original
               </button>
@@ -471,7 +496,7 @@ function App() {
                 type="button"
                 className={`vista${vista === 'simplificada' ? ' activa' : ''}`}
                 aria-pressed={vista === 'simplificada'}
-                onClick={() => setVista('simplificada')}
+                onClick={() => cambiarVista('simplificada')}
               >
                 Simplificada
               </button>

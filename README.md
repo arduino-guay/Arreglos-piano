@@ -105,6 +105,7 @@ Archivo .musicxml / .mxl
 - [plan-implementacion.md](plan-implementacion.md): plan de implementación por fases.
 - [doc/fases.md](doc/fases.md): checklist de progreso.
 - [doc/nivelador-perfiles-opciones.md](doc/nivelador-perfiles-opciones.md): opciones de perfiles del nivelador.
+- [doc/armonizacion-acordes.md](doc/armonizacion-acordes.md): cómo funciona la armonización automática y la elección de acordes para la melodía.
 - [AGENTS.md](AGENTS.md): convenciones de código del proyecto.
 
 ## Despliegue

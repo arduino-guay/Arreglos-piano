@@ -29,6 +29,8 @@ export class MotorReproduccion {
   private inicioContexto = 0
   private beatsInicioSegmento = 0
   private temporizadorFin: number | null = null
+  // Identificador de la reproducción en curso para cancelar cargas pendientes si se detiene.
+  private generacion = 0
   private readonly alTerminar: () => void
 
   /**
@@ -120,8 +122,10 @@ export class MotorReproduccion {
    */
   async reproducir(score: ScoreModel, velocidad: number): Promise<void> {
     if (this.reproduciendo) return
+    const generacion = ++this.generacion
     this.velocidad = velocidad
     await this.asegurarPiano(score)
+    if (generacion !== this.generacion) return
 
     const linea = construirLineaDeTiempo(score, velocidad)
     if (this.posicionBeats >= linea.duracionTotalBeats) this.posicionBeats = 0
@@ -130,6 +134,7 @@ export class MotorReproduccion {
     const offsetSegundos = beatsASegundos(beatsInicio, score.tempoBpm, velocidad)
     const contexto = this.obtenerContexto()
     if (contexto.state === 'suspended') await contexto.resume()
+    if (generacion !== this.generacion) return
 
     const inicioContexto = contexto.currentTime + RETRASO_INICIO_REPRODUCCION_SEGUNDOS
     for (const evento of linea.eventos) {
@@ -171,6 +176,7 @@ export class MotorReproduccion {
 
   /** Detiene la reproducción y vuelve al inicio de la obra. */
   detener(): void {
+    this.generacion += 1
     this.limpiarTemporizador()
     this.piano?.stop()
     this.reproduciendo = false
@@ -198,6 +204,7 @@ export class MotorReproduccion {
 
   /** Libera el instrumento y el contexto de audio; la instancia queda reutilizable. */
   dispose(): void {
+    this.generacion += 1
     this.limpiarTemporizador()
     this.piano?.stop()
     this.piano?.dispose()
