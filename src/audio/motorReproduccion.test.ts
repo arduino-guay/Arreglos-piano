@@ -131,6 +131,32 @@ describe('MotorReproduccion', () => {
     expect(alTerminar).toHaveBeenCalledTimes(1)
   })
 
+  it('sitúa la reproducción en un pulso y reanuda desde ahí', async () => {
+    const motor = new MotorReproduccion()
+    await motor.moverA(partitura, 4)
+    expect(motor.obtenerPosicionBeats(partitura)).toBe(4)
+    expect(motor.estaReproduciendo()).toBe(false)
+
+    await motor.reproducir(partitura, 1)
+    expect(iniciarPiano.mock.calls.map(([evento]) => evento.note)).toEqual([62, 64])
+    expect(iniciarPiano.mock.calls[0][0].time).toBeCloseTo(0.05, 6)
+  })
+
+  it('al mover la reproducción en marcha reinicia desde la nueva posición', async () => {
+    const motor = new MotorReproduccion()
+    await motor.reproducir(partitura, 1)
+    iniciarPiano.mockClear()
+    const contexto = ContextoAudioFalso.ultimo!
+    contexto.currentTime = 1
+
+    await motor.moverA(partitura, 4)
+
+    expect(motor.estaReproduciendo()).toBe(true)
+    expect(motor.obtenerPosicionBeats(partitura)).toBeCloseTo(4, 6)
+    expect(iniciarPiano.mock.calls.map(([evento]) => evento.note)).toEqual([62, 64])
+    motor.dispose()
+  })
+
   it('cancela el inicio si se detiene durante la carga del piano', async () => {
     let resolverCarga: () => void = () => {}
     estadoPiano.ready = new Promise<void>((resolver) => {

@@ -184,6 +184,25 @@ export class MotorReproduccion {
   }
 
   /**
+   * Sitúa la reproducción en un pulso concreto.
+   * Si está sonando, detiene lo programado y reinicia desde esa posición con la misma velocidad.
+   * @param score Partitura actual.
+   * @param beatsPosicion Posición destino en negras.
+   */
+  async moverA(score: ScoreModel, beatsPosicion: number): Promise<void> {
+    const estabaReproduciendo = this.reproduciendo
+    const duracionTotal = calcularBeatsTotales(score)
+    if (estabaReproduciendo) {
+      this.generacion += 1
+      this.limpiarTemporizador()
+      this.piano?.stop()
+      this.reproduciendo = false
+    }
+    this.posicionBeats = Math.max(0, Math.min(duracionTotal, beatsPosicion))
+    if (estabaReproduciendo) await this.reproducir(score, this.velocidad)
+  }
+
+  /**
    * Cambia la velocidad manteniendo la misma posición musical.
    * Si estaba reproduciendo, reinicia la programación con el nuevo factor.
    * @param score Partitura actual.

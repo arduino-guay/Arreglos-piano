@@ -126,6 +126,7 @@ function App() {
   const [editandoObra, setEditandoObra] = useState(false)
   const [tituloBorrador, setTituloBorrador] = useState('')
   const [subtituloBorrador, setSubtituloBorrador] = useState('')
+  const [compasMarcado, setCompasMarcado] = useState<{ indice: number } | null>(null)
 
   const partituraOriginal = estado.partitura
   const partitura = useMemo(
@@ -248,6 +249,14 @@ function App() {
   /** Detiene la reproducción antes de aplicar cambios que recomponen la partitura o el MusicXML. */
   const detenerAntesDeCambiar = (): void => {
     if (reproductor.reproduciendo || reproductor.cargando) reproductor.detener()
+    setCompasMarcado(null)
+  }
+
+  /** Marca un compás pulsado con el ratón y sitúa la reproducción en su inicio. */
+  const marcarCompas = (indiceCompas: number): void => {
+    // Objeto nuevo en cada clic para que repetir el mismo compás también reubique el cursor.
+    setCompasMarcado({ indice: indiceCompas })
+    void reproductor.moverACompas(indiceCompas)
   }
 
   /** Cambia de perfil y restablece las reglas activas a las de ese perfil. */
@@ -353,6 +362,7 @@ function App() {
   /** Detiene la reproducción y abre la vista de impresión de la partitura visible. */
   const abrirVistaImpresion = (): void => {
     reproductor.detener()
+    setCompasMarcado(null)
     setVistaImpresion(true)
   }
 
@@ -591,6 +601,8 @@ function App() {
                     reproduciendo={reproductor.reproduciendo}
                     obtenerPosicionBeats={reproductor.obtenerPosicionBeats}
                     colorearNotas={colorearNotas}
+                    compasMarcado={compasMarcado}
+                    onSeleccionarCompas={marcarCompas}
                   />
 
                   <div className="pie">

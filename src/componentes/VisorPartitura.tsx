@@ -1,5 +1,5 @@
-import { CursorType, OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
-import { useEffect, useRef, useState } from 'react'
+import { CursorType, GraphicalMeasure, OpenSheetMusicDisplay, PointF2D } from 'opensheetmusicdisplay'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { TAMANO_TEXTO_CIFRADO } from '../modelo/constantes'
 import { OPCIONES_COLOREADO_NOTAS, OPCIONES_SIN_COLOREADO } from './coloreadoNotas'
 import { buscarIndicePaso, calcularPasosDelCursor } from './sincronizacionCursor'
@@ -16,6 +16,34 @@ interface PropsVisorPartitura {
   obtenerPosicionBeats: () => number
   /** Colorea las cabezas de nota según su nombre (sin octava ni enarmonías). */
   colorearNotas: boolean
+  /**
+   * Compás marcado con el ratón para mostrar el cursor en él.
+   * Se recibe un objeto nuevo en cada clic para que repetir el mismo compás también lo reubique.
+   */
+  compasMarcado: { readonly indice: number } | null
+  /** Notifica el índice del compás pulsado en la partitura. */
+  onSeleccionarCompas: (indiceCompas: number) => void
+}
+
+/**
+ * Localiza el compás que contiene el punto pulsado por el ratón.
+ * Se convierten las coordenadas de pantalla a unidades de OSMD para que funcione
+ * con cualquier zoom o desplazamiento del visor.
+ * @param osmd Instancia de OSMD con la partitura cargada.
+ * @param evento Evento de clic sobre el visor.
+ * @returns Índice del compás pulsado o `null` si el clic no cae sobre un compás.
+ */
+function obtenerCompasPulsado(
+  osmd: OpenSheetMusicDisplay,
+  evento: ReactMouseEvent<HTMLDivElement>,
+): number | null {
+  const hoja = osmd.GraphicSheet
+  if (!hoja) return null
+  const puntoSvg = hoja.domToSvg(new PointF2D(evento.clientX, evento.clientY))
+  const medida = hoja.getClickedObjectOfType(hoja.svgToOsmd(puntoSvg), GraphicalMeasure)
+  if (!medida) return null
+  const indice = osmd.Sheet.SourceMeasures.indexOf(medida.parentSourceMeasure)
+  return indice >= 0 ? indice : null
 }
 
 /**
@@ -30,6 +58,8 @@ export function VisorPartitura({
   reproduciendo,
   obtenerPosicionBeats,
   colorearNotas,
+  compasMarcado,
+  onSeleccionarCompas,
 }: PropsVisorPartitura) {
   const contenedorRef = useRef<HTMLDivElement>(null)
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null)
@@ -118,9 +148,14 @@ export function VisorPartitura({
 
   useEffect(() => {
     // Mientras el nuevo XML carga, `listo` puede seguir en true y `cursor` aún no existir.
-    if (!listo || !reproduciendo || xmlCargadoRef.current !== xml) return
+    if (!listo || xmlCargadoRef.current !== xml) return
     const osmd = osmdRef.current
     if (!osmd?.cursor) return
+    // Sin reproducción ni compás marcado no hay posición que señalar.
+    if (!reproduciendo && !compasMarcado) {
+      osmd.cursor.hide()
+      return
+    }
 
     const pasos = pasosCursorRef.current
     let indiceActual = 0
@@ -130,7 +165,7 @@ export function VisorPartitura({
     osmd.cursor.reset()
     osmd.cursor.show()
 
-    /** Alinea el cursor de OSMD con el pulso actual de la reproducción. */
+    /** Alinea el cursor de OSMD con el pulso actual de la reproducción o del compás marcado. */
     const sincronizar = (): void => {
       // Se vuelve a leer el cursor en cada cuadro: render() puede recrearlo al cambiar opciones.
       const cursor = osmd.cursor
@@ -144,7 +179,7 @@ export function VisorPartitura({
         cursor.next()
         indiceActual += 1
       }
-      cuadro = window.requestAnimationFrame(sincronizar)
+      if (reproduciendo) cuadro = window.requestAnimationFrame(sincronizar)
     }
 
     sincronizar()
@@ -155,7 +190,18 @@ export function VisorPartitura({
       // El efecto de XML puede destruir OSMD antes de este cleanup, dejando `cursor` sin definir.
       osmd.cursor?.hide()
     }
-  }, [listo, reproduciendo, obtenerPosicionBeats, xml])
+  }, [listo, reproduciendo, obtenerPosicionBeats, xml, compasMarcado, colorearNotas])
+
+  /**
+   * Gestiona el clic sobre la partitura para marcar y mover el cursor al compás pulsado.
+   * @param evento Evento de ratón sobre el visor.
+   */
+  const manejarClic = (evento: ReactMouseEvent<HTMLDivElement>): void => {
+    const osmd = osmdRef.current
+    if (!osmd || !listo || xmlCargadoRef.current !== xml) return
+    const indice = obtenerCompasPulsado(osmd, evento)
+    if (indice !== null) onSeleccionarCompas(indice)
+  }
 
   return (
     <div className="partitura-lienzo">
@@ -164,7 +210,7 @@ export function VisorPartitura({
           {error}
         </p>
       )}
-      <div ref={contenedorRef} className="visor" />
+      <div ref={contenedorRef} className="visor" onClick={manejarClic} />
     </div>
   )
 }

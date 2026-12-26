@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ScoreModel, VelocidadReproduccion } from '../modelo/tipos'
+import { beatsAlInicioDeCompas } from './lineaDeTiempo'
 import { MotorReproduccion } from './motorReproduccion'
 
 /** Estado y acciones de reproducción expuestos a la interfaz. */
@@ -10,6 +11,7 @@ export interface EstadoReproductor {
   alternar: () => Promise<void>
   detener: () => void
   obtenerPosicionBeats: () => number
+  moverACompas: (indiceCompas: number) => Promise<void>
 }
 
 /**
@@ -86,5 +88,32 @@ export function useReproductor(
     return motorRef.current.obtenerPosicionBeats(partitura)
   }, [partitura])
 
-  return { reproduciendo, cargando, error, alternar, detener, obtenerPosicionBeats }
+  /**
+   * Sitúa la reproducción al inicio de un compás sin cambiar play/pausa.
+   * @param indiceCompas Índice del compás en la partitura (0 para el primero).
+   */
+  const moverACompas = useCallback(
+    async (indiceCompas: number): Promise<void> => {
+      if (!partitura) return
+      try {
+        await motor.moverA(partitura, beatsAlInicioDeCompas(partitura, indiceCompas))
+        setReproduciendo(motor.estaReproduciendo())
+      } catch (fallo) {
+        const detalle = fallo instanceof Error ? fallo.message : 'error desconocido'
+        setError(`No se pudo reproducir: ${detalle}`)
+        setReproduciendo(false)
+      }
+    },
+    [partitura, motor],
+  )
+
+  return {
+    reproduciendo,
+    cargando,
+    error,
+    alternar,
+    detener,
+    obtenerPosicionBeats,
+    moverACompas,
+  }
 }

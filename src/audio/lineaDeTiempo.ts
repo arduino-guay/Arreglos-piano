@@ -42,6 +42,21 @@ export function calcularBeatsTotales(score: ScoreModel): number {
 }
 
 /**
+ * Calcula el pulso de negra en el que empieza un compás.
+ * @param score Partitura de origen.
+ * @param indiceCompas Índice del compás (0 para el primero).
+ * @returns Negras acumuladas antes del compás; 0 si el índice es negativo y el total si excede la obra.
+ */
+export function beatsAlInicioDeCompas(score: ScoreModel, indiceCompas: number): number {
+  let inicio = 0
+  const limite = Math.min(indiceCompas, score.measures.length)
+  for (let i = 0; i < limite; i++) {
+    inicio += beatsPorCompas(score.measures[i].timeSignature)
+  }
+  return inicio
+}
+
+/**
  * Convierte pulsos de negra a segundos aplicando tempo y velocidad de reproducción.
  * La velocidad solo cambia el tiempo, nunca la altura de las notas.
  * @param beats Pulsos de negra.

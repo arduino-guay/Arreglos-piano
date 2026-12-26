@@ -3,6 +3,7 @@ import ejemploPianoXml from '../ejemplos/ejemploPiano.musicxml?raw'
 import { parsearMusicXml } from '../musicxml/musicXmlToModel'
 import type { ScoreModel } from '../modelo/tipos'
 import {
+  beatsAlInicioDeCompas,
   beatsASegundos,
   calcularBeatsTotales,
   construirLineaDeTiempo,
@@ -17,6 +18,15 @@ describe('lineaDeTiempo', () => {
     expect(construirLineaDeTiempo(score, 1).duracionTotalSegundos).toBeCloseTo(10, 6)
     expect(construirLineaDeTiempo(score, 0.5).duracionTotalSegundos).toBeCloseTo(20, 6)
     expect(construirLineaDeTiempo(score, 0.75).duracionTotalSegundos).toBeCloseTo(40 / 3, 6)
+  })
+
+  it('calcula el pulso de inicio de cada compás', () => {
+    expect(beatsAlInicioDeCompas(score, 0)).toBe(0)
+    expect(beatsAlInicioDeCompas(score, 1)).toBe(4)
+    expect(beatsAlInicioDeCompas(score, 3)).toBe(12)
+    expect(beatsAlInicioDeCompas(score, 4)).toBe(16)
+    expect(beatsAlInicioDeCompas(score, 99)).toBe(16)
+    expect(beatsAlInicioDeCompas(score, -1)).toBe(0)
   })
 
   it('cambia solo los tiempos al variar la velocidad, nunca las alturas MIDI', () => {
