@@ -47,14 +47,68 @@ function leerAlteracion(elemento: Element | undefined): number {
   return Number.isFinite(valor) ? Math.round(valor) : 0
 }
 
-/** Busca el título de la obra en los campos estándar de MusicXML. */
-function leerTitulo(doc: Document): string {
-  const candidatos = ['work-title', 'movement-title']
-  for (const nombre of candidatos) {
-    const texto = doc.getElementsByTagName(nombre)[0]?.textContent?.trim()
-    if (texto) return texto
+/** Crédito de portada con tipo, texto y alineación centrada. */
+interface CreditoObra {
+  tipo?: string
+  texto: string
+  centrado: boolean
+}
+
+/** Lee los créditos de la primera página con su tipo MusicXML y su alineación. */
+function leerCreditosObra(doc: Document): CreditoObra[] {
+  return Array.from(doc.getElementsByTagName('credit'))
+    .filter((credito) => (credito.getAttribute('page') ?? '1') === '1')
+    .map((credito) => {
+      const palabras = hijosDirectos(credito, 'credit-words')
+      const texto = palabras
+        .map((elemento) => elemento.textContent?.trim() ?? '')
+        .filter(Boolean)
+        .join(' ')
+        .trim()
+      const tipo = hijoDirecto(credito, 'credit-type')?.textContent?.trim().toLowerCase()
+      const alineacion =
+        palabras[0]?.getAttribute('justify') ?? palabras[0]?.getAttribute('halign')
+      return { ...(tipo ? { tipo } : {}), texto, centrado: alineacion === 'center' }
+    })
+    .filter((credito) => credito.texto.length > 0)
+}
+
+/**
+ * Extrae título, subtítulo y compositor de los campos estándar o, si faltan,
+ * de los créditos de portada de MusicXML (también con `credit-type`).
+ * @param doc Documento MusicXML ya parseado.
+ * @returns Metadatos de la obra.
+ */
+function leerMetadatosObra(
+  doc: Document,
+): Pick<ScoreModel, 'title' | 'subtitle' | 'composer'> {
+  const creditos = leerCreditosObra(doc)
+  let titulo =
+    doc.getElementsByTagName('work-title')[0]?.textContent?.trim() ??
+    doc.getElementsByTagName('movement-title')[0]?.textContent?.trim() ??
+    ''
+  if (!titulo) titulo = creditos.find((credito) => credito.tipo === 'title')?.texto ?? ''
+  if (!titulo) titulo = creditos.find((credito) => credito.centrado)?.texto ?? creditos[0]?.texto ?? ''
+  if (!titulo) titulo = TITULO_DEFECTO
+
+  const subtitulo =
+    creditos.find((credito) => credito.tipo === 'subtitle')?.texto ??
+    creditos.find(
+      (credito) =>
+        credito.centrado && credito.texto !== titulo && (!credito.tipo || credito.tipo === 'subtitle'),
+    )?.texto
+  const compositor =
+    creditos.find((credito) => credito.tipo === 'composer')?.texto ??
+    Array.from(doc.getElementsByTagName('creator'))
+      .find((elemento) => (elemento.getAttribute('type') ?? '').toLowerCase() === 'composer')
+      ?.textContent?.trim() ??
+    creditos.find((credito) => !credito.centrado && !credito.tipo && credito.texto !== titulo)?.texto
+
+  return {
+    title: titulo,
+    ...(subtitulo ? { subtitle: subtitulo } : {}),
+    ...(compositor ? { composer: compositor } : {}),
   }
-  return TITULO_DEFECTO
 }
 
 /** Obtiene el primer tempo explícito del documento o el valor por defecto. */
@@ -286,7 +340,7 @@ export function parsearMusicXml(xml: string): ScoreModel {
   })
 
   return {
-    title: leerTitulo(doc),
+    ...leerMetadatosObra(doc),
     tempoBpm: leerTempo(doc),
     measures: compases,
   }

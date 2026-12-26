@@ -9,6 +9,7 @@ export type PatronAcompanamiento =
   | 'acorde_compas'
   | 'dos_acordes_compas'
   | 'cuatro_acordes_compas'
+  | 'acorde_quebrado'
   | 'arpegio'
   | 'bajo_alberti'
 
@@ -18,12 +19,41 @@ export type ModoManoIzquierda = 'sustituir' | 'anadir'
 /** Cantidad de notas que se toman de cada acorde. */
 export type CantidadNotasAcorde = '1' | '2' | '3' | 'todas'
 
+/** Densidad de ataques en los patrones que despliegan el acorde. */
+export type DensidadAcompanamiento = 'blanca' | 'una' | 'dos'
+
 /** Definición visible de una cantidad de notas del acorde. */
 export interface DefinicionCantidadNotas {
   id: CantidadNotasAcorde
   nombre: string
   descripcion: string
 }
+
+/** Definición visible de una densidad de acompañamiento. */
+export interface DefinicionDensidadAcompanamiento {
+  id: DensidadAcompanamiento
+  nombre: string
+  descripcion: string
+}
+
+/** Densidades disponibles para acorde quebrado, arpegio y bajo Alberti. */
+export const DENSIDADES_ACOMPANAMIENTO: readonly DefinicionDensidadAcompanamiento[] = [
+  {
+    id: 'blanca',
+    nombre: '1 nota por blanca',
+    descripcion: 'Dos grupos por compás: blanca y blanca (en 3/4, negra y blanca).',
+  },
+  {
+    id: 'una',
+    nombre: '1 nota por negra',
+    descripcion: 'Un ataque por cada tiempo (negras).',
+  },
+  {
+    id: 'dos',
+    nombre: '2 notas por negra',
+    descripcion: 'Dos ataques por cada tiempo (corcheas).',
+  },
+]
 
 /** Cantidades de notas disponibles para el acompañamiento. */
 export const CANTIDADES_NOTAS_ACORDE: readonly DefinicionCantidadNotas[] = [
@@ -66,14 +96,19 @@ export const PATRONES_ACOMPANAMIENTO: readonly DefinicionPatronAcompanamiento[] 
     descripcion: 'Una negra en cada tiempo.',
   },
   {
+    id: 'acorde_quebrado',
+    nombre: 'Acorde quebrado',
+    descripcion: 'Acorde en grupos: fundamental y después 3ª + 5ª (por ejemplo 1, 3+5).',
+  },
+  {
     id: 'arpegio',
     nombre: 'Arpegio',
-    descripcion: 'Corcheas ascendentes y descendentes con las notas del acorde.',
+    descripcion: 'Notas del acorde ascendentes y descendentes.',
   },
   {
     id: 'bajo_alberti',
     nombre: 'Bajo Alberti',
-    descripcion: 'Corcheas con el bajo, el agudo, el medio y el agudo.',
+    descripcion: 'Bajo, agudo, medio y agudo.',
   },
 ]
 
@@ -83,6 +118,8 @@ export interface OpcionesAcompanamiento {
   patron: PatronAcompanamiento
   /** Cantidad de notas que se extraen de cada acorde. */
   cantidadNotas: CantidadNotasAcorde
+  /** Densidad de ataques por negra en acorde quebrado, arpegio y bajo Alberti. */
+  densidad: DensidadAcompanamiento
   /** Sustituye la mano izquierda existente o añade una voz nueva. */
   modo: ModoManoIzquierda
   /** Tesitura cómoda [mínimo, máximo] en MIDI para la mano izquierda. */
@@ -95,8 +132,20 @@ const AMBITO_MANO_IZQUIERDA_DEFECTO: readonly [number, number] = [36, 60]
 export const OPCIONES_ACOMPANAMIENTO_DEFECTO: OpcionesAcompanamiento = {
   patron: 'acorde_compas',
   cantidadNotas: '3',
+  densidad: 'dos',
   modo: 'sustituir',
   ambitoManoIzquierda: AMBITO_MANO_IZQUIERDA_DEFECTO,
+}
+
+/**
+ * Devuelve la densidad inicial recomendada para un patrón.
+ * @param patron Patrón seleccionado.
+ * @returns `blanca` para acorde quebrado y `dos` para el resto.
+ */
+export function densidadDefectoParaPatron(
+  patron: PatronAcompanamiento,
+): DensidadAcompanamiento {
+  return patron === 'acorde_quebrado' ? 'blanca' : 'dos'
 }
 
 const VOZ_MANO_IZQUIERDA_DEFECTO = VOZ_DEFECTO + 1
@@ -116,6 +165,7 @@ const LONGITUD_CICLO_ALBERTI = 4
 const CANTIDAD_MINIMA_NOTAS_ARPEGIO = 1
 const FACTOR_PERIODO_ARPEGIO = 2
 const DESPLAZAMIENTO_PERIODO_ARPEGIO = 2
+const CANTIDAD_GRUPOS_ACORDE_QUEBRADO = 2
 
 interface SegmentoCrudo {
   inicio: number
@@ -127,6 +177,7 @@ interface SegmentoAcompanamiento {
   inicio: number
   fin: number
   voicing: number[]
+  clases: readonly string[]
 }
 
 interface Ataque {
@@ -163,6 +214,19 @@ function esPatronDeBloques(patron: PatronAcompanamiento): boolean {
     patron === 'acorde_compas' ||
     patron === 'dos_acordes_compas' ||
     patron === 'cuatro_acordes_compas'
+  )
+}
+
+/**
+ * Indica si un patrón despliega el acorde en ataques sucesivos y admite densidad.
+ * @param patron Patrón a comprobar.
+ * @returns `true` para acorde quebrado, arpegio y bajo Alberti.
+ */
+export function patronAdmiteDensidad(patron: PatronAcompanamiento): boolean {
+  return (
+    patron === 'acorde_quebrado' ||
+    patron === 'arpegio' ||
+    patron === 'bajo_alberti'
   )
 }
 
@@ -431,7 +495,7 @@ function construirSegmentos(
     if (clases.length === 0) continue
     const voicing = elegirVoicing(clases, referencia, ambito)
     if (!voicing) continue
-    segmentos.push({ inicio: crudo.inicio, fin: crudo.fin, voicing })
+    segmentos.push({ inicio: crudo.inicio, fin: crudo.fin, voicing, clases })
     referencia = voicing
   }
   return { segmentos, referencia }
@@ -441,9 +505,14 @@ function construirSegmentos(
  * Crea la rejilla de ataques de un patrón dentro de un compás.
  * @param patron Patrón seleccionado.
  * @param totalBeats Duración del compás en negras.
+ * @param densidad Ataques por negra en los patrones que despliegan el acorde.
  * @returns Ataques con inicio y duración que cubren exactamente el compás.
  */
-function crearAtaques(patron: PatronAcompanamiento, totalBeats: number): Ataque[] {
+function crearAtaques(
+  patron: PatronAcompanamiento,
+  totalBeats: number,
+  densidad: DensidadAcompanamiento,
+): Ataque[] {
   if (totalBeats <= 0) return []
   const ataques: Ataque[] = []
 
@@ -458,6 +527,20 @@ function crearAtaques(patron: PatronAcompanamiento, totalBeats: number): Ataque[
     }
   }
 
+  // En 4/4 reparte el compás en dos blancas; en 3/4, negra y blanca.
+  const anadirDosGrupos = (): void => {
+    const primera = Math.floor(totalBeats / CANTIDAD_GRUPOS_ACORDE_QUEBRADO)
+    if (primera <= TOLERANCIA_METRICA_BEATS) {
+      ataques.push({ inicio: 0, duracion: totalBeats })
+      return
+    }
+    const segunda = totalBeats - primera
+    ataques.push({ inicio: 0, duracion: primera })
+    if (segunda > TOLERANCIA_METRICA_BEATS) {
+      ataques.push({ inicio: primera, duracion: segunda })
+    }
+  }
+
   switch (patron) {
     case 'acorde_compas':
       ataques.push({ inicio: 0, duracion: totalBeats })
@@ -468,9 +551,14 @@ function crearAtaques(patron: PatronAcompanamiento, totalBeats: number): Ataque[
     case 'cuatro_acordes_compas':
       anadirPorPaso(PASO_NEGRA_BEATS)
       break
+    case 'acorde_quebrado':
     case 'arpegio':
     case 'bajo_alberti':
-      anadirPorPaso(PASO_CORCHEA_BEATS)
+      if (densidad === 'blanca') {
+        anadirDosGrupos()
+      } else {
+        anadirPorPaso(densidad === 'una' ? PASO_NEGRA_BEATS : PASO_CORCHEA_BEATS)
+      }
       break
   }
   return ataques
@@ -601,6 +689,69 @@ function midiBajoAlberti(voicing: readonly number[], contador: number): number {
 }
 
 /**
+ * Normaliza una altura MIDI a su semitono dentro de una octava.
+ * @param midi Altura MIDI.
+ * @returns Semitono entre 0 y 11.
+ */
+function claseAlturaMidi(midi: number): number {
+  return ((midi % SEMITONOS_POR_OCTAVA) + SEMITONOS_POR_OCTAVA) % SEMITONOS_POR_OCTAVA
+}
+
+/**
+ * Reparte el voicing en dos grupos alternos para el acorde quebrado:
+ * primero la fundamental y después el resto del acorde, es decir 3ª + 5ª.
+ * @param segmento Tramo de armonía con voicing y clases del acorde.
+ * @param contador Número de ataque dentro del tramo.
+ * @returns Alturas que suenan en el ataque.
+ */
+function notasAcordeQuebrado(
+  segmento: SegmentoAcompanamiento,
+  contador: number,
+): number[] {
+  const ordenadas = [...segmento.voicing].sort((a, b) => a - b)
+  if (ordenadas.length <= 1) return ordenadas
+
+  const nombreFundamental = segmento.clases[0]
+  const fundamental =
+    nombreFundamental === undefined
+      ? undefined
+      : ordenadas.find((midi) => claseAlturaMidi(midi) === semitonoDeClase(nombreFundamental))
+  const grupoBajo = fundamental === undefined ? ordenadas[0] : fundamental
+  const resto = ordenadas.filter((midi) => midi !== grupoBajo)
+  if (resto.length === 0) return [grupoBajo]
+  return contador % CANTIDAD_GRUPOS_ACORDE_QUEBRADO === 0 ? [grupoBajo] : resto
+}
+
+/**
+ * Genera el acorde quebrado en grupos alternos (bajo y resto del acorde).
+ * @param segmentos Tramos con su voicing.
+ * @param ataques Ataques rítmicos del patrón.
+ * @param contexto Datos de generación.
+ * @returns Eventos de la mano izquierda.
+ */
+function generarEventosAcordeQuebrado(
+  segmentos: readonly SegmentoAcompanamiento[],
+  ataques: readonly Ataque[],
+  contexto: ContextoGeneracion,
+): NoteEvent[] {
+  const eventos: NoteEvent[] = []
+  const contadoresPorSegmento = new Map<number, number>()
+
+  for (const ataque of ataques) {
+    const indiceSegmento = buscarSegmentoActivo(segmentos, ataque.inicio)
+    if (indiceSegmento < 0) continue
+    const segmento = segmentos[indiceSegmento]
+    const contador = contadoresPorSegmento.get(indiceSegmento) ?? 0
+    contadoresPorSegmento.set(indiceSegmento, contador + 1)
+
+    for (const midi of notasAcordeQuebrado(segmento, contador)) {
+      eventos.push(crearEvento(midi, ataque.inicio, ataque.duracion, contexto))
+    }
+  }
+  return eventos
+}
+
+/**
  * Genera notas aisladas de arpegio o bajo Alberti siguiendo la armonía activa.
  * @param segmentos Tramos con su voicing.
  * @param ataques Ataques rítmicos del patrón.
@@ -651,9 +802,11 @@ export function chordToAccompaniment(
   score: ScoreModel,
   opciones: Partial<OpcionesAcompanamiento> = {},
 ): ScoreModel {
+  const patron = opciones.patron ?? OPCIONES_ACOMPANAMIENTO_DEFECTO.patron
   const opcionesCompletas: OpcionesAcompanamiento = {
     ...OPCIONES_ACOMPANAMIENTO_DEFECTO,
     ...opciones,
+    densidad: opciones.densidad ?? densidadDefectoParaPatron(patron),
   }
   const copia = clonarPartitura(score)
   const vozBase = detectarVozManoIzquierda(score)
@@ -664,19 +817,31 @@ export function chordToAccompaniment(
     return `ac-${contadorNotas}`
   }
 
+  // El acorde quebrado siempre usa al menos la tríada (fundamental, 3ª y 5ª);
+  // con «Todas las notas» conserva las extensiones del cifrado.
+  const cantidadNotas =
+    opcionesCompletas.patron === 'acorde_quebrado' &&
+    opcionesCompletas.cantidadNotas !== 'todas'
+      ? '3'
+      : opcionesCompletas.cantidadNotas
+
   copia.measures = copia.measures.map((compas) => {
     const totalBeats = beatsPorCompas(compas.timeSignature)
     const { segmentos, referencia: nuevaReferencia } = construirSegmentos(
       compas,
       totalBeats,
-      opcionesCompletas.cantidadNotas,
+      cantidadNotas,
       opcionesCompletas.ambitoManoIzquierda,
       referencia,
     )
     referencia = nuevaReferencia
     if (segmentos.length === 0) return compas
 
-    const ataques = crearAtaques(opcionesCompletas.patron, totalBeats)
+    const ataques = crearAtaques(
+      opcionesCompletas.patron,
+      totalBeats,
+      opcionesCompletas.densidad,
+    )
     const voz =
       opcionesCompletas.modo === 'anadir'
         ? vozLibreManoIzquierda(compas, vozBase)
@@ -688,13 +853,15 @@ export function chordToAccompaniment(
     }
     const eventosGenerados = esPatronDeBloques(opcionesCompletas.patron)
       ? generarEventosBloque(segmentos, ataques, contexto)
-      : generarEventosNotaUnica(
-          segmentos,
-          ataques,
-          opcionesCompletas.patron,
-          opcionesCompletas.ambitoManoIzquierda,
-          contexto,
-        )
+      : opcionesCompletas.patron === 'acorde_quebrado'
+        ? generarEventosAcordeQuebrado(segmentos, ataques, contexto)
+        : generarEventosNotaUnica(
+            segmentos,
+            ataques,
+            opcionesCompletas.patron,
+            opcionesCompletas.ambitoManoIzquierda,
+            contexto,
+          )
     if (eventosGenerados.length === 0) return compas
 
     if (opcionesCompletas.modo === 'sustituir') {

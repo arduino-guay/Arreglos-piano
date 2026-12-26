@@ -34,7 +34,7 @@ El autor carga archivos `.musicxml` / `.xml` / `.mxl` (y `.abc` más adelante) e
 - Diagnóstico automático: densidad armónica, complejidad rítmica, extensión/saltos, complejidad de tonalidad y tipo de partitura.
 - Niveles 1–4 (Principiante Inicial, Principiante, Intermedio Inicial, Original) e interruptores finos.
 - Protección de melodía, colapso de arpegios, estabilización rítmica, reducción de rango.
-- Acompañamiento desde cifrado (añadir/sustituir mano izquierda) con patrones: 1, 2 y 4 acordes por compás, arpegio y bajo Alberti, con conducción de voces.
+- Acompañamiento desde cifrado (añadir/sustituir mano izquierda) con patrones: 1, 2 y 4 acordes por compás, acorde quebrado en grupos, arpegio y bajo Alberti, con densidad configurable (1 nota por blanca, 1 o 2 por negra) y conducción de voces.
 - Armonización automática de melodías con candidatos editables por compás.
 - Transposición independiente de tonalidad, vista dual, reproducción, inspector de compás y exportación MusicXML/MIDI/impresión PDF.
 - Restricciones: integridad métrica absoluta; todo en cliente en el MVP; reglas como funciones puras testeables; rendimiento < 150 ms en piezas de 64–128 compases.

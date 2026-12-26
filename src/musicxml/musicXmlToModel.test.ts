@@ -107,6 +107,55 @@ describe('parsearMusicXml', () => {
     })
   })
 
+  it('lee título, subtítulo y compositor desde los créditos cuando no hay work-title', () => {
+    const xml = `<?xml version="1.0"?>
+<score-partwise version="3.1">
+  <credit page="1">
+    <credit-words justify="center" valign="top">Atlantico</credit-words>
+  </credit>
+  <credit page="1">
+    <credit-words justify="right" valign="bottom">Roberto Cacciapaglia</credit-words>
+  </credit>
+  <credit page="1">
+    <credit-words justify="center" valign="top">Piano solo</credit-words>
+  </credit>
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>` +
+      '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note>' +
+      '</measure></part></score-partwise>'
+    const score = parsearMusicXml(xml)
+    expect(score.title).toBe('Atlantico')
+    expect(score.subtitle).toBe('Piano solo')
+    expect(score.composer).toBe('Roberto Cacciapaglia')
+  })
+
+  it('lee el subtítulo con credit-type y prioriza el crédito de compositor', () => {
+    const xml = `<?xml version="1.0"?>
+<score-partwise version="3.1">
+  <work><work-title>Carol of the bells</work-title></work>
+  <identification><creator type="composer">Composer / arranger</creator></identification>
+  <credit page="1">
+    <credit-type>title</credit-type>
+    <credit-words justify="center" valign="top">Carol of the bells</credit-words>
+  </credit>
+  <credit page="1">
+    <credit-type>subtitle</credit-type>
+    <credit-words justify="center" valign="top">(Easy piano solo)</credit-words>
+  </credit>
+  <credit page="1">
+    <credit-type>composer</credit-type>
+    <credit-words justify="right" valign="bottom">Arranged by A. B.</credit-words>
+  </credit>
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>` +
+      '<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note>' +
+      '</measure></part></score-partwise>'
+    const score = parsearMusicXml(xml)
+    expect(score.title).toBe('Carol of the bells')
+    expect(score.subtitle).toBe('(Easy piano solo)')
+    expect(score.composer).toBe('Arranged by A. B.')
+  })
+
   it('rechaza XML mal formado o documentos que no son score-partwise', () => {
     expect(() => parsearMusicXml('<score-partwise><part>')).toThrow('XML válido')
     expect(() => parsearMusicXml('<otra-cosa/>')).toThrow('score-partwise')

@@ -1,8 +1,11 @@
 import {
   CANTIDADES_NOTAS_ACORDE,
+  DENSIDADES_ACOMPANAMIENTO,
   obtenerPatronAcompanamiento,
   PATRONES_ACOMPANAMIENTO,
+  patronAdmiteDensidad,
   type CantidadNotasAcorde,
+  type DensidadAcompanamiento,
   type ModoManoIzquierda,
   type PatronAcompanamiento,
 } from '../acompanamiento/chordToAccompaniment'
@@ -40,8 +43,10 @@ interface PropsPanelControl {
   tieneAcordes: boolean
   tieneManoIzquierda: boolean
   acompanamientoActivo: boolean
+  anotarAcordes: boolean
   patronAcompanamiento: PatronAcompanamiento
   cantidadNotasAcorde: CantidadNotasAcorde
+  densidadAcompanamiento: DensidadAcompanamiento
   modoAcompanamiento: ModoManoIzquierda
   propuestasArmonicas: readonly PropuestaArmonica[]
   seleccionCifrado: Readonly<Record<number, string>>
@@ -49,8 +54,10 @@ interface PropsPanelControl {
   onAlternarRegla: (regla: IdRegla, activa: boolean) => void
   onAlternarMano: (mano: Hand, activa: boolean) => void
   onAlternarAcompanamiento: (activo: boolean) => void
+  onAlternarAnotarAcordes: (activo: boolean) => void
   onCambiarPatron: (patron: PatronAcompanamiento) => void
   onCambiarCantidadNotas: (cantidad: CantidadNotasAcorde) => void
+  onCambiarDensidad: (densidad: DensidadAcompanamiento) => void
   onCambiarModo: (modo: ModoManoIzquierda) => void
   onSeleccionarCifrado: (indice: number, symbol: string) => void
   onAceptarSugerencia: () => void
@@ -72,8 +79,10 @@ export function PanelControl({
   tieneAcordes,
   tieneManoIzquierda,
   acompanamientoActivo,
+  anotarAcordes,
   patronAcompanamiento,
   cantidadNotasAcorde,
+  densidadAcompanamiento,
   modoAcompanamiento,
   propuestasArmonicas,
   seleccionCifrado,
@@ -81,8 +90,10 @@ export function PanelControl({
   onAlternarRegla,
   onAlternarMano,
   onAlternarAcompanamiento,
+  onAlternarAnotarAcordes,
   onCambiarPatron,
   onCambiarCantidadNotas,
+  onCambiarDensidad,
   onCambiarModo,
   onSeleccionarCifrado,
   onAceptarSugerencia,
@@ -111,7 +122,9 @@ export function PanelControl({
     ? 'Sin partitura cargada.'
     : acompanamientoActivo
       ? `${fuenteCifrado} ${accionMano}`
-      : patronSeleccionado.descripcion
+      : anotarAcordes
+        ? 'Añade el cifrado propuesto sobre el acompañamiento actual sin modificar las notas.'
+        : patronSeleccionado.descripcion
 
   return (
     <aside className="lateral" aria-label="Controles de la partitura">
@@ -206,6 +219,17 @@ export function PanelControl({
           />
           <span>Acompañar mano izquierda con acordes</span>
         </label>
+        {!acompanamientoActivo && !tieneAcordes && (
+          <label className="regla">
+            <input
+              type="checkbox"
+              checked={anotarAcordes}
+              disabled={!disponible}
+              onChange={(evento) => onAlternarAnotarAcordes(evento.currentTarget.checked)}
+            />
+            <span>Añadir cifrado basado en el acompañamiento actual</span>
+          </label>
+        )}
         <label className="campo-opcion">
           <span>Acción en la mano izquierda</span>
           <select
@@ -257,8 +281,27 @@ export function PanelControl({
             ))}
           </select>
         </label>
+        {patronAdmiteDensidad(patronAcompanamiento) && (
+          <label className="campo-opcion">
+            <span>Densidad del acompañamiento</span>
+            <select
+              className="selector-patron"
+              value={densidadAcompanamiento}
+              disabled={!disponible}
+              onChange={(evento) =>
+                onCambiarDensidad(evento.currentTarget.value as DensidadAcompanamiento)
+              }
+            >
+              {DENSIDADES_ACOMPANAMIENTO.map((densidad) => (
+                <option key={densidad.id} value={densidad.id}>
+                  {densidad.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className="perfil-descripcion">{estadoAcompanamiento}</p>
-        {acompanamientoActivo && (
+        {(acompanamientoActivo || anotarAcordes) && (
           <RevisorCifrado
             propuestas={propuestasArmonicas}
             seleccion={seleccionCifrado}

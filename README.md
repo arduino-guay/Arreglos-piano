@@ -15,11 +15,12 @@ Todo el procesamiento del MVP ocurre en el cliente: sin servidor ni IA, con regl
   - limitar extensión y saltos,
   - estabilizar el ritmo.
 - **Protección de la melodía** principal en todas las transformaciones.
-- **Acompañamiento por acordes**: sustituir la mano izquierda o añadir una voz nueva, con patrones de 1, 2 y 4 acordes por compás, arpegio y bajo Alberti, y conducción de voces.
-- **Armonizador automático** de melodías con candidatos editables por compás.
+- **Acompañamiento por acordes**: sustituir la mano izquierda o añadir una voz nueva, con patrones de 1, 2 y 4 acordes por compás, acorde quebrado en grupos (fundamental y 3ª + 5ª), arpegio y bajo Alberti, con densidad configurable (1 nota por blanca, 1 o 2 por negra) y conducción de voces.
+- **Armonizador automático** de melodías con candidatos editables por compás y opción de añadir cifrado sobre el acompañamiento actual cuando la partitura no trae acordes.
 - **Reproducción** con sonido de piano muestreado (`smplr`) y control de velocidad (50 %, 75 %, 100 %) sin alterar la afinación.
-- **Renderizado de partitura** con OpenSheetMusicDisplay, coloreado opcional de notas por nombre y vista Original / Simplificada.
-- **Exportación** de la vista activa a `MusicXML`.
+- **Renderizado de partitura** con OpenSheetMusicDisplay, coloreado de notas por nombre activado por defecto, cifrado visible en el pentagrama y vista Original / Simplificada.
+- **Edición de título y subtítulo** de la obra desde la cabecera de la partitura.
+- **Exportación** de la vista activa a `MusicXML` y **vista de impresión** A4 configurable (compases por línea y líneas por página) con espaciado horizontal compacto y ajuste automático de escala para respetar la paginación, lista para imprimir o guardar en PDF.
 
 El estado detallado por fases y sprints se mantiene en [doc/fases.md](doc/fases.md).
 

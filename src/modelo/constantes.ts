@@ -10,6 +10,22 @@ export const SEMITONOS_TRANSPOSICION_MINIMOS = -6
 export const SEMITONOS_TRANSPOSICION_MAXIMOS = 6
 export const PASO_TRANSPOSICION_SEMITONOS = 1
 export const TRANSPOSICION_DEFECTO_SEMITONOS = 0
+
+export const COMPASES_POR_LINEA_IMPRESION_DEFECTO = 4
+export const LINEAS_POR_PAGINA_IMPRESION_DEFECTO = 4
+export const OPCIONES_COMPASES_POR_LINEA = [1, 2, 3, 4, 5, 6, 7, 8] as const
+export const OPCIONES_LINEAS_POR_PAGINA = [1, 2, 3, 4, 5, 6, 7, 8] as const
+/** Líneas por página que caben en A4 con zoom 1; por encima se reduce el zoom. */
+export const LINEAS_BASE_ZOOM_IMPRESION = 4
+export const ZOOM_IMPRESION_BASE = 1
+export const ZOOM_IMPRESION_MINIMO = 0.5
+export const PASO_REDUCCION_ZOOM_IMPRESION = 0.05
+export const PAGINAS_MINIMAS_IMPRESION = 1
+export const INTERVALO_NUMERACION_COMPASES_IMPRESION = 1
+/** Factor de espaciado horizontal de notas en impresión (1 = espaciado por defecto de OSMD). */
+export const FACTOR_ESPACIADO_HORIZONTAL_IMPRESION = 0.45
+/** Margen horizontal mínimo por compás en impresión, en unidades de pentagrama (1 unidad = 10 px con zoom 1). */
+export const ADENDO_ESPACIADO_HORIZONTAL_IMPRESION = 0.8
 export const PENTAGRAMA_MANO_DERECHA = 1
 export const PENTAGRAMA_MANO_IZQUIERDA = 2
 export const VOZ_DEFECTO = 1
@@ -125,6 +141,11 @@ export const ID_PARTE_PIANO = 'P1'
 export const NOMBRE_PARTE_PIANO = 'Piano'
 export const TIPO_ACORDE_DESCONOCIDO = 'other'
 export const TIPO_FIGURA_GRACIA = 'eighth'
+/** Altura de los cifrados de acorde de OSMD en unidades de pentagrama (por defecto 2). */
+export const TAMANO_TEXTO_CIFRADO = 2.4
+/** Tamaño de fuente MusicXML de los créditos de título y subtítulo. */
+export const TAMANO_FUENTE_TITULO_MUSICXML = 24
+export const TAMANO_FUENTE_SUBTITULO_MUSICXML = 16
 
 /** Nombres con sostenidos usados como respaldo al reconstruir una altura desde MIDI. */
 export const NOMBRES_SOSTENIDOS_POR_SEMITONO: readonly string[] = [

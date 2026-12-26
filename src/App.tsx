@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import ejemploPianoXml from './ejemplos/ejemploPiano.musicxml?raw'
 import {
   chordToAccompaniment,
+  densidadDefectoParaPatron,
   OPCIONES_ACOMPANAMIENTO_DEFECTO,
   type CantidadNotasAcorde,
+  type DensidadAcompanamiento,
   type ModoManoIzquierda,
   type PatronAcompanamiento,
 } from './acompanamiento/chordToAccompaniment'
@@ -14,10 +16,12 @@ import { useReproductor } from './audio/useReproductor'
 import { CabeceraAplicacion } from './componentes/CabeceraAplicacion'
 import { NotasMargen } from './componentes/NotasMargen'
 import { PanelControl } from './componentes/PanelControl'
+import { VistaImpresion } from './componentes/VistaImpresion'
 import { VisorPartitura } from './componentes/VisorPartitura'
 import {
   SEMITONOS_TRANSPOSICION_MAXIMOS,
   SEMITONOS_TRANSPOSICION_MINIMOS,
+  TITULO_DEFECTO,
   TRANSPOSICION_DEFECTO_SEMITONOS,
   VELOCIDAD_REPRODUCCION_DEFECTO,
 } from './modelo/constantes'
@@ -93,7 +97,7 @@ function App() {
   const [velocidad, setVelocidad] = useState<VelocidadReproduccion>(
     VELOCIDAD_REPRODUCCION_DEFECTO,
   )
-  const [colorearNotas, setColorearNotas] = useState(false)
+  const [colorearNotas, setColorearNotas] = useState(true)
   const [idPerfil, setIdPerfil] = useState<IdPerfilDificultad>('original')
   const [reglasActivas, setReglasActivas] = useState<ReglasActivas>(() =>
     clonarReglasPerfil(obtenerPerfilDificultad('original')),
@@ -101,17 +105,27 @@ function App() {
   const [manosActivas, setManosActivas] = useState<ManosActivas>(MANOS_ACTIVAS_DEFECTO)
   const [vista, setVista] = useState<VistaPartitura>('original')
   const [acompanamientoActivo, setAcompanamientoActivo] = useState(false)
+  const [anotarAcordes, setAnotarAcordes] = useState(false)
   const [patronAcompanamiento, setPatronAcompanamiento] = useState<PatronAcompanamiento>(
     OPCIONES_ACOMPANAMIENTO_DEFECTO.patron,
   )
   const [cantidadNotasAcorde, setCantidadNotasAcorde] = useState<CantidadNotasAcorde>(
     OPCIONES_ACOMPANAMIENTO_DEFECTO.cantidadNotas,
   )
+  const [densidadAcompanamiento, setDensidadAcompanamiento] = useState<DensidadAcompanamiento>(
+    OPCIONES_ACOMPANAMIENTO_DEFECTO.densidad,
+  )
   const [modoAcompanamiento, setModoAcompanamiento] = useState<ModoManoIzquierda>(
     OPCIONES_ACOMPANAMIENTO_DEFECTO.modo,
   )
   const [seleccionCifrado, setSeleccionCifrado] = useState<Record<number, string>>({})
   const [transposicion, setTransposicion] = useState(TRANSPOSICION_DEFECTO_SEMITONOS)
+  const [vistaImpresion, setVistaImpresion] = useState(false)
+  const [tituloEditado, setTituloEditado] = useState<string | null>(null)
+  const [subtituloEditado, setSubtituloEditado] = useState<string | null>(null)
+  const [editandoObra, setEditandoObra] = useState(false)
+  const [tituloBorrador, setTituloBorrador] = useState('')
+  const [subtituloBorrador, setSubtituloBorrador] = useState('')
 
   const partituraOriginal = estado.partitura
   const partitura = useMemo(
@@ -121,6 +135,8 @@ function App() {
         : partituraOriginal,
     [partituraOriginal, transposicion],
   )
+  const tituloObra = tituloEditado ?? partitura?.title ?? ''
+  const subtituloObra = (subtituloEditado ?? partitura?.subtitle ?? '').trim()
   const tieneAcordes = useMemo(
     () => partitura?.measures.some((compas) => (compas.chords?.length ?? 0) > 0) ?? false,
     [partitura],
@@ -137,16 +153,22 @@ function App() {
     () => (partitura ? aplicarPerfil(partitura, perfilActivo, reglasActivas, manosActivas) : null),
     [partitura, perfilActivo, reglasActivas, manosActivas],
   )
+  // Sin acompañamiento activo, el cifrado puede añadirse solo cuando la partitura no trae acordes.
+  const anotarAcordesActivo = anotarAcordes && !acompanamientoActivo && !tieneAcordes
   const propuestasArmonicas = useMemo(
     () =>
-      partituraSimplificada && acompanamientoActivo
+      partituraSimplificada && (acompanamientoActivo || anotarAcordesActivo)
         ? armonizarMelodia(partituraSimplificada)
         : [],
-    [partituraSimplificada, acompanamientoActivo],
+    [partituraSimplificada, acompanamientoActivo, anotarAcordesActivo],
   )
   const partituraConAcompanamiento = useMemo(() => {
     if (!partituraSimplificada) return null
-    if (!acompanamientoActivo) return partituraSimplificada
+    if (!acompanamientoActivo) {
+      return anotarAcordesActivo
+        ? aplicarPropuestaArmonica(partituraSimplificada, propuestasArmonicas, seleccionCifrado)
+        : partituraSimplificada
+    }
     const partituraArmonizada = aplicarPropuestaArmonica(
       partituraSimplificada,
       propuestasArmonicas,
@@ -155,15 +177,18 @@ function App() {
     return chordToAccompaniment(partituraArmonizada, {
       patron: patronAcompanamiento,
       cantidadNotas: cantidadNotasAcorde,
+      densidad: densidadAcompanamiento,
       modo: modoAcompanamiento,
     })
   }, [
     partituraSimplificada,
     acompanamientoActivo,
+    anotarAcordesActivo,
     propuestasArmonicas,
     seleccionCifrado,
     patronAcompanamiento,
     cantidadNotasAcorde,
+    densidadAcompanamiento,
     modoAcompanamiento,
   ])
   const diagnosticoOriginal = useMemo(
@@ -185,9 +210,28 @@ function App() {
     : null
   const xmlVista = useMemo(() => {
     if (!partituraVista) return ''
-    const sinCambios = vista === 'original' && transposicion === TRANSPOSICION_DEFECTO_SEMITONOS
-    return sinCambios && estado.xmlOriginal ? estado.xmlOriginal : serializarMusicXml(partituraVista)
-  }, [partituraVista, vista, transposicion, estado.xmlOriginal])
+    const sinCambios =
+      vista === 'original' &&
+      transposicion === TRANSPOSICION_DEFECTO_SEMITONOS &&
+      tituloEditado === null &&
+      subtituloEditado === null
+    if (sinCambios && estado.xmlOriginal) return estado.xmlOriginal
+    const { subtitle: _subtitulo, ...sinSubtitulo } = partituraVista
+    return serializarMusicXml({
+      ...sinSubtitulo,
+      title: tituloObra.trim() || TITULO_DEFECTO,
+      ...(subtituloObra ? { subtitle: subtituloObra } : {}),
+    })
+  }, [
+    partituraVista,
+    vista,
+    transposicion,
+    tituloEditado,
+    subtituloEditado,
+    tituloObra,
+    subtituloObra,
+    estado.xmlOriginal,
+  ])
 
   const reproductor = useReproductor(partituraVista, velocidad)
   const totalCompases = partituraVista?.measures.length ?? 0
@@ -225,18 +269,34 @@ function App() {
   /** Activa el acompañamiento por acordes y muestra la vista resultante. */
   const alternarAcompanamiento = (activo: boolean): void => {
     setAcompanamientoActivo(activo)
+    if (activo) {
+      setAnotarAcordes(false)
+      setVista('simplificada')
+    }
+  }
+
+  /** Añade cifrado de acordes sobre el acompañamiento actual sin modificar las notas. */
+  const alternarAnotarAcordes = (activo: boolean): void => {
+    setAnotarAcordes(activo)
     if (activo) setVista('simplificada')
   }
 
   /** Cambia el patrón de acompañamiento y mantiene visible la vista resultante. */
   const cambiarPatronAcompanamiento = (patron: PatronAcompanamiento): void => {
     setPatronAcompanamiento(patron)
+    setDensidadAcompanamiento(densidadDefectoParaPatron(patron))
     if (acompanamientoActivo) setVista('simplificada')
   }
 
   /** Cambia la cantidad de notas de cada acorde y mantiene visible la vista resultante. */
   const cambiarCantidadNotasAcorde = (cantidad: CantidadNotasAcorde): void => {
     setCantidadNotasAcorde(cantidad)
+    if (acompanamientoActivo) setVista('simplificada')
+  }
+
+  /** Cambia la densidad de ataques por negra y mantiene visible la vista resultante. */
+  const cambiarDensidadAcompanamiento = (densidad: DensidadAcompanamiento): void => {
+    setDensidadAcompanamiento(densidad)
     if (acompanamientoActivo) setVista('simplificada')
   }
 
@@ -258,6 +318,27 @@ function App() {
     setVista('simplificada')
   }
 
+  /** Abre la edición del título y el subtítulo con los valores visibles actuales. */
+  const iniciarEdicionObra = (): void => {
+    setTituloBorrador(tituloObra)
+    setSubtituloBorrador(subtituloObra)
+    setEditandoObra(true)
+  }
+
+  /** Guarda los metadatos editados de la obra; el título vacío vuelve al valor por defecto. */
+  const guardarEdicionObra = (evento: FormEvent<HTMLFormElement>): void => {
+    evento.preventDefault()
+    setTituloEditado(tituloBorrador.trim() || TITULO_DEFECTO)
+    setSubtituloEditado(subtituloBorrador.trim())
+    setEditandoObra(false)
+  }
+
+  /** Detiene la reproducción y abre la vista de impresión de la partitura visible. */
+  const abrirVistaImpresion = (): void => {
+    reproductor.detener()
+    setVistaImpresion(true)
+  }
+
   /** Cambia el transporte en semitonos dentro del rango permitido y limpia cifrados manuales. */
   const cambiarTransposicion = (nuevoDesplazamiento: number): void => {
     const limitado = Math.max(
@@ -274,8 +355,12 @@ function App() {
       .then((contenido) => {
         setEstado(analizarXml(contenido, archivo.name))
         setAcompanamientoActivo(false)
+        setAnotarAcordes(false)
         setSeleccionCifrado({})
         setTransposicion(TRANSPOSICION_DEFECTO_SEMITONOS)
+        setTituloEditado(null)
+        setSubtituloEditado(null)
+        setEditandoObra(false)
       })
       .catch((fallo: unknown) => {
         setEstado({
@@ -307,10 +392,23 @@ function App() {
     URL.revokeObjectURL(url)
   }
 
+  if (vistaImpresion && partituraVista) {
+    return (
+      <VistaImpresion
+        xml={xmlVista}
+        titulo={tituloObra}
+        nombreArchivo={estado.nombreArchivo}
+        totalCompases={totalCompases}
+        colorearNotas={colorearNotas}
+        onVolver={() => setVistaImpresion(false)}
+      />
+    )
+  }
+
   return (
     <div className="aplicacion">
       <CabeceraAplicacion
-        partitura={partituraVista}
+        partitura={partituraVista ? { ...partituraVista, title: tituloObra } : null}
         nombreArchivo={estado.nombreArchivo}
         hayMusicXml={Boolean(xmlVista)}
         reproduciendo={reproductor.reproduciendo}
@@ -338,8 +436,10 @@ function App() {
           tieneAcordes={tieneAcordes}
           tieneManoIzquierda={tieneManoIzquierda}
           acompanamientoActivo={acompanamientoActivo}
+          anotarAcordes={anotarAcordesActivo}
           patronAcompanamiento={patronAcompanamiento}
           cantidadNotasAcorde={cantidadNotasAcorde}
+          densidadAcompanamiento={densidadAcompanamiento}
           modoAcompanamiento={modoAcompanamiento}
           propuestasArmonicas={propuestasArmonicas}
           seleccionCifrado={seleccionCifrado}
@@ -347,8 +447,10 @@ function App() {
           onAlternarRegla={alternarRegla}
           onAlternarMano={alternarMano}
           onAlternarAcompanamiento={alternarAcompanamiento}
+          onAlternarAnotarAcordes={alternarAnotarAcordes}
           onCambiarPatron={cambiarPatronAcompanamiento}
           onCambiarCantidadNotas={cambiarCantidadNotasAcorde}
+          onCambiarDensidad={cambiarDensidadAcompanamiento}
           onCambiarModo={cambiarModoAcompanamiento}
           onSeleccionarCifrado={seleccionarCifrado}
           onAceptarSugerencia={aceptarSugerenciaCifrado}
@@ -374,6 +476,14 @@ function App() {
                 Simplificada
               </button>
             </div>
+            <button
+              type="button"
+              className="boton boton-impresion"
+              onClick={abrirVistaImpresion}
+              disabled={!partituraVista}
+            >
+              Vista de impresión
+            </button>
             <div className="rango">
               {partituraVista ? (
                 <>
@@ -394,14 +504,61 @@ function App() {
               {partituraVista ? (
                 <>
                   <div className="cabecera-obra">
-                    <div>
-                      <h1>{partituraVista.title}</h1>
-                      <p>
-                        {estado.nombreArchivo} · {totalCompases} compases ·{' '}
-                        {vista === 'simplificada' ? 'Arreglo simplificado' : 'MusicXML original'}
-                      </p>
+                    {editandoObra ? (
+                      <form className="editor-obra" onSubmit={guardarEdicionObra}>
+                        <label>
+                          <span>Título</span>
+                          <input
+                            value={tituloBorrador}
+                            autoFocus
+                            onChange={(evento) => setTituloBorrador(evento.currentTarget.value)}
+                          />
+                        </label>
+                        <label>
+                          <span>Subtítulo</span>
+                          <input
+                            value={subtituloBorrador}
+                            placeholder="Sin subtítulo"
+                            onChange={(evento) =>
+                              setSubtituloBorrador(evento.currentTarget.value)
+                            }
+                          />
+                        </label>
+                        <div className="editor-obra-acciones">
+                          <button type="submit" className="boton primario">
+                            Guardar
+                          </button>
+                          <button
+                            type="button"
+                            className="boton"
+                            onClick={() => setEditandoObra(false)}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="obra-identidad">
+                        <h1>{tituloObra || TITULO_DEFECTO}</h1>
+                        {subtituloObra && <p className="subtitulo-obra">{subtituloObra}</p>}
+                        <p>
+                          {estado.nombreArchivo} · {totalCompases} compases ·{' '}
+                          {vista === 'simplificada' ? 'Arreglo simplificado' : 'MusicXML original'}
+                        </p>
+                      </div>
+                    )}
+                    <div className="acciones-obra">
+                      {!editandoObra && (
+                        <button
+                          type="button"
+                          className="boton boton-editar-obra"
+                          onClick={iniciarEdicionObra}
+                        >
+                          Editar título
+                        </button>
+                      )}
+                      <div className="sello">Edición de estudio · {perfilActivo.nombre}</div>
                     </div>
-                    <div className="sello">Edición de estudio · {perfilActivo.nombre}</div>
                   </div>
 
                   <VisorPartitura

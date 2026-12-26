@@ -495,6 +495,118 @@ label {
   border-bottom-color: var(--vino);
 }
 
+.boton-impresion {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.vista-impresion {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #D9D4C7;
+}
+
+.barra-impresion {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  padding: 12px 24px;
+  background: var(--papel);
+  border-bottom: 1.5px solid var(--tinta);
+}
+
+.identidad-impresion {
+  margin-right: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.identidad-impresion strong {
+  font-size: 14px;
+}
+
+.identidad-impresion span {
+  font-family: "Source Serif 4", serif;
+  font-size: 13px;
+  color: var(--pizarra);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campo-impresion {
+  display: grid;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--pizarra);
+  white-space: nowrap;
+}
+
+.campo-impresion .selector-patron {
+  width: 72px;
+  padding: 5px 7px;
+}
+
+.resumen-impresion {
+  padding-bottom: 7px;
+  font-family: "Azeret Mono", monospace;
+  font-size: 10.5px;
+  color: var(--pizarra);
+  white-space: nowrap;
+}
+
+.acciones-impresion {
+  display: flex;
+  gap: 10px;
+}
+
+.previsualizacion-impresion {
+  flex: 1;
+  overflow: auto;
+  padding: 24px 16px 40px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.partitura-lienzo-impresion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.visor.visor-impresion {
+  width: 210mm;
+  max-width: none;
+}
+
+.visor-impresion > div {
+  width: 210mm;
+  margin: 0 auto 28px;
+  background: #FFFFFF;
+  box-shadow: 0 10px 28px rgba(23, 23, 23, 0.16);
+}
+
+.visor-impresion > div:last-child {
+  margin-bottom: 0;
+}
+
+.visor-impresion > div > svg {
+  display: block;
+  width: 210mm !important;
+  height: 297mm !important;
+}
+
+.partitura-lienzo-impresion .visor-error {
+  margin: 0 0 16px;
+}
+
 .manos {
   display: flex;
   gap: 14px;
@@ -753,6 +865,57 @@ label {
   color: var(--pizarra);
 }
 
+.obra-identidad {
+  min-width: 0;
+}
+
+.cabecera-obra .subtitulo-obra {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-style: italic;
+}
+
+.acciones-obra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.boton-editar-obra {
+  padding: 4px 9px;
+  font-size: 10.5px;
+}
+
+.editor-obra {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 280px;
+}
+
+.editor-obra label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--pizarra);
+}
+
+.editor-obra input {
+  padding: 5px 7px;
+  border: 1px solid var(--filete);
+  background: var(--hoja);
+  color: var(--tinta);
+  font-family: "Source Serif 4", serif;
+  font-size: 14px;
+}
+
+.editor-obra-acciones {
+  display: flex;
+  gap: 8px;
+}
+
 .sello {
   font-family: "Azeret Mono", monospace;
   font-size: 9.5px;
@@ -775,6 +938,11 @@ label {
 
 .visor {
   width: 100%;
+}
+
+.visor .osmd-chord-symbol text {
+  fill: var(--vino);
+  font-weight: 700;
 }
 
 .visor-error {
@@ -1001,6 +1169,62 @@ label {
 
   .margen {
     padding: 18px 16px;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    background: #FFFFFF !important;
+  }
+
+  .vista-impresion {
+    display: block;
+    min-height: 0;
+    background: #FFFFFF;
+  }
+
+  .barra-impresion {
+    display: none !important;
+  }
+
+  .previsualizacion-impresion {
+    display: block;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .partitura-lienzo-impresion {
+    display: block;
+  }
+
+  .visor.visor-impresion {
+    width: 210mm;
+  }
+
+  .visor-impresion > div {
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .visor-impresion > div:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .visor-impresion > div > svg {
+    width: 210mm !important;
+    height: 297mm !important;
   }
 }
 

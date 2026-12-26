@@ -140,6 +140,139 @@ describe('chordToAccompaniment', () => {
     expect(edicionEsValida(resultado)).toBe(true)
   })
 
+  it('genera acorde quebrado con fundamental en blanca y 3ª+5ª juntas en la segunda blanca', () => {
+    const original = partitura(
+      conAcordes(compas([melodiaSolida()]), { symbol: 'C', startBeat: 0 }),
+    )
+    const resultado = chordToAccompaniment(original, { patron: 'acorde_quebrado' })
+    const eventosIzquierda = izquierda(resultado.measures)
+    const grupo = (inicio: number) =>
+      eventosIzquierda.filter((evento) => evento.startBeat === inicio)
+
+    expect(grupo(0).map((evento) => evento.midi)).toEqual([48])
+    expect(grupo(0)[0]?.durationBeats).toBe(2)
+    expect(grupo(2).map((evento) => evento.midi)).toEqual([52, 55])
+    expect(grupo(2).every((evento) => evento.durationBeats === 2)).toBe(true)
+    expect(edicionEsValida(resultado)).toBe(true)
+  })
+
+  it('adapta el acorde quebrado a 3/4 con negra y blanca', () => {
+    const melodia = nota({
+      id: 'mel',
+      midi: 72,
+      pitchName: 'C5',
+      startBeat: 0,
+      durationBeats: 3,
+      isMelody: true,
+    })
+    const original = partitura(
+      conAcordes(compas([melodia], { timeSignature: [3, 4] }), { symbol: 'C', startBeat: 0 }),
+    )
+    const resultado = chordToAccompaniment(original, { patron: 'acorde_quebrado' })
+    const eventosIzquierda = izquierda(resultado.measures)
+    const grupo = (inicio: number) =>
+      eventosIzquierda.filter((evento) => evento.startBeat === inicio)
+
+    expect(grupo(0).map((evento) => evento.midi)).toEqual([48])
+    expect(grupo(0)[0]?.durationBeats).toBe(1)
+    expect(grupo(1).map((evento) => evento.midi)).toEqual([52, 55])
+    expect(grupo(1).every((evento) => evento.durationBeats === 2)).toBe(true)
+    expect(edicionEsValida(resultado)).toBe(true)
+  })
+
+  it('mantiene 3ª + 5ª en el acorde quebrado aunque el número de notas sea 2', () => {
+    const original = partitura(
+      conAcordes(compas([melodiaSolida()]), { symbol: 'C', startBeat: 0 }),
+    )
+    const resultado = chordToAccompaniment(original, {
+      patron: 'acorde_quebrado',
+      cantidadNotas: '2',
+    })
+    const eventosIzquierda = izquierda(resultado.measures)
+    const grupo = (inicio: number) =>
+      eventosIzquierda.filter((evento) => evento.startBeat === inicio).map((evento) => evento.midi)
+
+    expect(grupo(0)).toEqual([48])
+    expect(grupo(2)).toEqual([52, 55])
+    expect(edicionEsValida(resultado)).toBe(true)
+  })
+
+  it('toma la fundamental del acorde como primer grupo aunque el voicing esté invertido', () => {
+    const original = partitura(
+      conAcordes(compas([melodiaSolida()], { number: 1 }), { symbol: 'C', startBeat: 0 }),
+      conAcordes(compas([melodiaSolida()], { number: 2 }), { symbol: 'F', startBeat: 0 }),
+    )
+    const resultado = chordToAccompaniment(original, { patron: 'acorde_quebrado' })
+    const compas2 = izquierda([resultado.measures[1]])
+    const grupo0 = compas2.filter((evento) => evento.startBeat === 0).map((evento) => evento.midi % 12)
+    const grupo2 = compas2
+      .filter((evento) => evento.startBeat === 2)
+      .map((evento) => evento.midi % 12)
+      .sort((a, b) => a - b)
+
+    expect(grupo0).toEqual([5])
+    expect(grupo2).toEqual([0, 9])
+    expect(edicionEsValida(resultado)).toBe(true)
+  })
+
+  it('permite acorde quebrado en corcheas con densidad de dos notas por negra', () => {
+    const original = partitura(
+      conAcordes(compas([melodiaSolida()]), { symbol: 'C', startBeat: 0 }),
+    )
+    const resultado = chordToAccompaniment(original, {
+      patron: 'acorde_quebrado',
+      densidad: 'dos',
+    })
+    const eventosIzquierda = izquierda(resultado.measures)
+    const grupo = (inicio: number) =>
+      eventosIzquierda.filter((evento) => evento.startBeat === inicio).map((evento) => evento.midi)
+
+    expect(grupo(0)).toEqual([48])
+    expect(grupo(0.5)).toEqual([52, 55])
+    expect(grupo(1)).toEqual([48])
+    expect(grupo(1.5)).toEqual([52, 55])
+    expect(eventosIzquierda.every((evento) => evento.durationBeats === 0.5)).toBe(true)
+    expect(edicionEsValida(resultado)).toBe(true)
+  })
+
+  it('permite una nota por negra en arpegio, bajo Alberti y acorde quebrado', () => {
+    const original = partitura(
+      conAcordes(compas([melodiaSolida()]), { symbol: 'C', startBeat: 0 }),
+    )
+
+    const arpegio = chordToAccompaniment(original, {
+      patron: 'arpegio',
+      densidad: 'una',
+    })
+    const eventosArpegio = izquierda(arpegio.measures)
+    expect(eventosArpegio.map((evento) => evento.midi)).toEqual([48, 52, 55, 60])
+    expect(eventosArpegio.map((evento) => evento.startBeat)).toEqual([0, 1, 2, 3])
+    expect(eventosArpegio.every((evento) => evento.durationBeats === 1)).toBe(true)
+    expect(edicionEsValida(arpegio)).toBe(true)
+
+    const alberti = chordToAccompaniment(original, {
+      patron: 'bajo_alberti',
+      densidad: 'una',
+    })
+    const eventosAlberti = izquierda(alberti.measures)
+    expect(eventosAlberti.map((evento) => evento.midi)).toEqual([48, 55, 52, 55])
+    expect(eventosAlberti.every((evento) => evento.durationBeats === 1)).toBe(true)
+    expect(edicionEsValida(alberti)).toBe(true)
+
+    const quebrado = chordToAccompaniment(original, {
+      patron: 'acorde_quebrado',
+      densidad: 'una',
+    })
+    const eventosQuebrado = izquierda(quebrado.measures)
+    expect(Array.from(new Set(eventosQuebrado.map((evento) => evento.startBeat)))).toEqual([
+      0, 1, 2, 3,
+    ])
+    expect(eventosQuebrado.filter((evento) => evento.startBeat === 0)).toHaveLength(1)
+    expect(eventosQuebrado.filter((evento) => evento.startBeat === 1)).toHaveLength(2)
+    expect(eventosQuebrado.every((evento) => evento.durationBeats === 1)).toBe(true)
+    expect(edicionEsValida(quebrado)).toBe(true)
+  })
+
   it('genera arpegio ascendente-descendente en corcheas', () => {
     const original = partitura(
       conAcordes(compas([melodiaSolida()]), { symbol: 'C', startBeat: 0 }),
@@ -237,6 +370,7 @@ describe('chordToAccompaniment', () => {
       'acorde_compas',
       'dos_acordes_compas',
       'cuatro_acordes_compas',
+      'acorde_quebrado',
       'arpegio',
       'bajo_alberti',
     ]

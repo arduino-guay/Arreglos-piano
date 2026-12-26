@@ -14,6 +14,8 @@ import {
   PENTAGRAMA_MANO_DERECHA,
   PENTAGRAMA_MANO_IZQUIERDA,
   SUFIJO_A_TIPO_ACORDE,
+  TAMANO_FUENTE_SUBTITULO_MUSICXML,
+  TAMANO_FUENTE_TITULO_MUSICXML,
   TIPO_ACORDE_DESCONOCIDO,
   TIPO_FIGURA_GRACIA,
   TOLERANCIA_METRICA_BEATS,
@@ -650,6 +652,36 @@ function escribirCompas(
 }
 
 /**
+ * Serializa los créditos de portada (título, subtítulo y compositor) para que
+ * OSMD y otros editores de MusicXML los muestren al imprimir o abrir el archivo.
+ * @param score Modelo interno con los metadatos.
+ * @returns Elementos `<credit>` de la primera página.
+ */
+function escribirCreditosObra(score: ScoreModel): string[] {
+  const creditos = [
+    `<credit page="1"><credit-type>title</credit-type>` +
+      `<credit-words justify="center" valign="top" font-size="${TAMANO_FUENTE_TITULO_MUSICXML}">` +
+      `${escaparXml(score.title)}</credit-words></credit>`,
+  ]
+  const subtitulo = score.subtitle?.trim()
+  if (subtitulo) {
+    creditos.push(
+      `<credit page="1"><credit-type>subtitle</credit-type>` +
+        `<credit-words justify="center" valign="top" font-size="${TAMANO_FUENTE_SUBTITULO_MUSICXML}">` +
+        `${escaparXml(subtitulo)}</credit-words></credit>`,
+    )
+  }
+  const compositor = score.composer?.trim()
+  if (compositor) {
+    creditos.push(
+      `<credit page="1"><credit-type>composer</credit-type>` +
+        `<credit-words justify="right" valign="bottom">${escaparXml(compositor)}</credit-words></credit>`,
+    )
+  }
+  return creditos
+}
+
+/**
  * Serializa el modelo interno a un MusicXML `score-partwise` válido.
  * Conserva compases, voces, armaduras, indicaciones de compás, acordes, ligaduras
  * y notas de adorno, rellenando con silencios los huecos necesarios.
@@ -661,6 +693,7 @@ export function serializarMusicXml(score: ScoreModel): string {
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<score-partwise version="${VERSION_MUSICXML}">`,
     `<work><work-title>${escaparXml(score.title)}</work-title></work>`,
+    ...escribirCreditosObra(score),
     '<part-list>',
     `<score-part id="${ID_PARTE_PIANO}"><part-name>${escaparXml(NOMBRE_PARTE_PIANO)}</part-name></score-part>`,
     '</part-list>',

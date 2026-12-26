@@ -1,5 +1,6 @@
 import { CursorType, OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { useEffect, useRef, useState } from 'react'
+import { TAMANO_TEXTO_CIFRADO } from '../modelo/constantes'
 import { OPCIONES_COLOREADO_NOTAS, OPCIONES_SIN_COLOREADO } from './coloreadoNotas'
 import { buscarIndicePaso, calcularPasosDelCursor } from './sincronizacionCursor'
 
@@ -65,6 +66,7 @@ export function VisorPartitura({
       ],
     })
     osmdRef.current = osmd
+    osmd.EngravingRules.ChordSymbolTextHeight = TAMANO_TEXTO_CIFRADO
 
     let activo = true
     osmd

@@ -51,6 +51,41 @@ describe('serializarMusicXml', () => {
     expect(xml).toContain('<staff>2</staff>')
   })
 
+  it('serializa título, subtítulo y compositor como créditos recuperables', () => {
+    const modelo: ScoreModel = {
+      title: 'Atlantico',
+      subtitle: 'Piano solo',
+      composer: 'Roberto Cacciapaglia',
+      tempoBpm: 80,
+      measures: [
+        {
+          number: 1,
+          timeSignature: [4, 4],
+          keySignature: 'C',
+          events: [
+            {
+              id: 'n1',
+              midi: 60,
+              pitchName: 'C4',
+              startBeat: 0,
+              durationBeats: 4,
+              voice: 1,
+              hand: 'right',
+            },
+          ],
+        },
+      ],
+    }
+    const xml = serializarMusicXml(modelo)
+    const recuperado = parsearMusicXml(xml)
+
+    expect(xml).toContain('<credit-type>subtitle</credit-type>')
+    expect(xml).toContain('<credit-type>composer</credit-type>')
+    expect(recuperado.title).toBe('Atlantico')
+    expect(recuperado.subtitle).toBe('Piano solo')
+    expect(recuperado.composer).toBe('Roberto Cacciapaglia')
+  })
+
   it('preserva ligaduras y rellena huecos con silencios hasta completar el compás', () => {
     const modelo: ScoreModel = {
       title: 'Ligadura',

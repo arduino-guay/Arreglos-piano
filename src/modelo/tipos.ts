@@ -67,6 +67,10 @@ export interface Measure {
 export interface ScoreModel {
   /** Título de la obra. */
   title: string
+  /** Subtítulo opcional de la obra. */
+  subtitle?: string
+  /** Compositor o arreglista opcional de la obra. */
+  composer?: string
   /** Tempo de referencia en pulsos por minuto. */
   tempoBpm: number
   /** Compases en orden de reproducción. */

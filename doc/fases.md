@@ -37,8 +37,9 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
   - [x] 1 acorde por compás (redonda: fundamental o fundamental + quinta).
   - [x] 2 acordes por compás (blancas en tiempos 1 y 3).
   - [x] 4 acordes por compás (negras en cada tiempo).
-  - [x] Acorde quebrado / Arpegio (corcheas ascendentes o ascendente-descendente).
+  - [x] Acorde quebrado en grupos (`fundamental` y después `3ª + 5ª`) y Arpegio (ascendente-descendente).
   - [x] Bajo Alberti (`bajo – agudo – medio – agudo`).
+  - [x] Densidad de acompañamiento configurable (1 nota por blanca, 1 o 2 por negra) para acorde quebrado, arpegio y bajo Alberti.
 - [x] Implementar conducción de voces (*voice leading*) para minimizar saltos entre compases.
 - [x] Implementar `melodyHarmonizer.ts`: puntuación diatónica con `tonal` (`Key.majorKey` / `Key.minorKey`).
 - [x] Añadir heurísticas de peso en tiempos fuertes y transiciones naturales (`V → I`, `IV → V`, `ii → V`).
@@ -52,7 +53,11 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 - [ ] Implementar editor de retoque rápido por compás (Piano Roll / Inspector para borrar notas, ajustar duraciones o cambiar acordes).
 - [ ] Implementar exportación a `.musicxml`.
 - [ ] Implementar exportación a `.mid`.
-- [ ] Implementar vista de impresión limpia para PDF (impresión nativa del SVG).
+- [x] Implementar vista de impresión limpia para PDF (impresión nativa del SVG).
+- [x] Mostrar cifrado de acordes en el pentagrama al añadir/sustituir acompañamiento.
+- [x] Añadir cifrado de acordes basado en el acompañamiento actual cuando la partitura no trae acordes y el acompañamiento está desactivado.
+- [x] Permitir edición de título y subtítulo de la obra.
+- [x] Activar el coloreado de notas por defecto.
 - [ ] *(Diferido)* Integrar `abcjs` e implementar `abcToModel.ts` y `modelToAbc.ts`.
 - [ ] **Entregable Sprint 4:** Versión 1.0 completa, 100 % determinista y ejecutada en navegador.
 

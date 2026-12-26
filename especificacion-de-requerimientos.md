@@ -91,9 +91,11 @@ Para partituras que incluyan anotaciones de cifrado americano (ej. `C`, `Am7`, `
 
   * **4 acordes por compás:** Negras en cada tiempo (estilo balada/pop, en bloque o bajo + acorde).
 
-  * **Acorde quebrado / Arpegio:** Corcheas ascendentes o ascendente-descendente (`1–5–8` o `1–3–5–8`).
+  * **Acorde quebrado:** Acorde en grupos: fundamental y después 3ª + 5ª (por ejemplo `1`, `3+5`), con densidad de una nota por blanca (en 3/4, negra y blanca) o de una o dos notas por negra.
 
-  * **Bajo Alberti:** Corcheas clásicas (`bajo – agudo – medio – agudo`, ej. `C3–G3–E3–G3`).
+  * **Arpegio:** Notas ascendentes o ascendente-descendente (`1–5–8` o `1–3–5–8`), con densidad configurable de una nota por blanca o de una o dos notas por negra.
+
+  * **Bajo Alberti:** `bajo – agudo – medio – agudo` (ej. `C3–G3–E3–G3`), con densidad configurable de una nota por blanca o de una o dos notas por negra.
 
 * **RF-05.3 Conducción de voces (*Voice Leading*):** Selección automática de la inversión de acorde más cercana al compás anterior dentro de una tesitura cómoda (`C2`–`G3`/`C4`) para minimizar saltos en la mano izquierda.
 
