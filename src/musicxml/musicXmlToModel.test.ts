@@ -156,6 +156,48 @@ describe('parsearMusicXml', () => {
     expect(score.composer).toBe('Arranged by A. B.')
   })
 
+  it('fusiona una parte por mano en los pentagramas derecho e izquierdo', () => {
+    const xml = `<?xml version="1.0"?>
+<score-partwise version="3.1">
+  <part-list>
+    <score-part id="P1"><part-name>Piano</part-name></score-part>
+    <score-part id="P2"><part-name>Piano</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice></note>
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice></note>
+    </measure>
+  </part>
+  <part id="P2">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <harmony><root><root-step>F</root-step></root><kind>major</kind></harmony>
+      <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice></note>
+    </measure>
+  </part>
+</score-partwise>`
+    const score = parsearMusicXml(xml)
+
+    expect(score.measures).toHaveLength(1)
+    const compas = score.measures[0]
+    // Los metadatos y cifrados salen solo de la parte principal.
+    expect(compas.timeSignature).toEqual([4, 4])
+    expect(compas.chords).toEqual([{ symbol: 'C', startBeat: 0 }])
+
+    const derecha = compas.events.filter((evento) => evento.hand === 'right')
+    expect(derecha.map((evento) => evento.pitchName)).toEqual(['C5', 'D5'])
+    expect(derecha[0]).toMatchObject({ startBeat: 0, durationBeats: 2 })
+
+    const izquierda = compas.events.filter((evento) => evento.hand === 'left')
+    expect(izquierda).toHaveLength(1)
+    // La parte izquierda usa sus propias divisiones (1), no las de la primera parte (2).
+    expect(izquierda[0]).toMatchObject({ pitchName: 'C3', startBeat: 0, durationBeats: 4, voice: 1 })
+    expect(new Set(compas.events.map((evento) => evento.id)).size).toBe(compas.events.length)
+  })
+
   it('rechaza XML mal formado o documentos que no son score-partwise', () => {
     expect(() => parsearMusicXml('<score-partwise><part>')).toThrow('XML válido')
     expect(() => parsearMusicXml('<otra-cosa/>')).toThrow('score-partwise')

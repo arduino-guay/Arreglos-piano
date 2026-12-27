@@ -33,7 +33,10 @@ export interface NoteEvent {
   durationBeats: number
   /** Número de voz original del MusicXML. */
   voice: number
-  /** Mano asignada según el pentagrama (`staff 1` derecha, `staff 2` izquierda). */
+  /**
+   * Mano asignada según el pentagrama (`staff 1` derecha, `staff 2` izquierda)
+   * o, en partituras con una parte por mano, según el orden de la parte.
+   */
   hand: Hand
   /** Marca notas de adorno o apoyaturas sin duración métrica. */
   isGraceNote?: boolean

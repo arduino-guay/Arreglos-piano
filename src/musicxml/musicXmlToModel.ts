@@ -12,7 +12,7 @@ import {
   VOZ_DEFECTO,
 } from '../modelo/constantes'
 import { formatearAltura, midiDesdeAltura, tonalidadDesdeCincos } from '../modelo/notas'
-import type { ChordSymbol, Hand, Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
+import type { ChordSymbol, Hand, Measure, ScoreModel } from '../modelo/tipos'
 
 interface EstadoLectura {
   divisionesPorNegra: number
@@ -204,7 +204,9 @@ function manoDesdePentagrama(pentagrama: number): Hand {
  * Parsea un MusicXML `score-partwise` y lo convierte en el modelo interno.
  * Se procesan ambos pentagramas (`staff 1` / `staff 2`), voces, `<backup>`,
  * `<forward>`, ligaduras, notas de adorno, indicaciones de compás/armadura y
- * etiquetas `<harmony>`.
+ * etiquetas `<harmony>`. Si el documento trae varias partes (habitual en
+ * exportaciones con una parte por mano), sus compases se fusionan: la primera
+ * parte alimenta el pentagrama de la mano derecha y la segunda el de la izquierda.
  * @param xml Contenido textual de un archivo MusicXML.
  * @returns Modelo interno listo para validar, serializar y reproducir.
  */
@@ -219,124 +221,139 @@ export function parsearMusicXml(xml: string): ScoreModel {
     throw new Error('Solo se admite MusicXML con raíz <score-partwise>.')
   }
 
-  const parte = Array.from(doc.getElementsByTagName('part'))[0]
-  if (!parte) {
+  const partes = Array.from(doc.getElementsByTagName('part'))
+  if (partes.length === 0) {
     throw new Error('El MusicXML no contiene ninguna parte instrumental.')
   }
 
-  const estado: EstadoLectura = {
-    divisionesPorNegra: DIVISIONES_POR_NEGRA_DEFECTO,
-    indicacionCompas: [...INDICACION_COMPAS_DEFECTO] as [number, number],
-    armadura: ARMADURA_DEFECTO,
-  }
-
   const compases: Measure[] = []
-  const elementosCompas = hijosDirectos(parte, 'measure')
 
-  elementosCompas.forEach((elementoCompas, indiceCompas) => {
-    const numero = Number.parseInt(elementoCompas.getAttribute('number') ?? '', 10)
-    const numeroCompas = Number.isFinite(numero) ? numero : indiceCompas + 1
-    const eventos: NoteEvent[] = []
-    const acordes: ChordSymbol[] = []
-    let cursorDivisiones = 0
-    let ultimoInicioDivisiones = 0
-    let contadorNotas = 0
-
-    const compas: Measure = {
-      number: numeroCompas,
-      timeSignature: [...estado.indicacionCompas] as [number, number],
-      keySignature: estado.armadura,
-      events: eventos,
+  partes.forEach((parte, indiceParte) => {
+    const esPartePrincipal = indiceParte === 0
+    // Sin etiqueta `<staff>`, la primera parte es la mano derecha y las demás la izquierda.
+    const pentagramaPorDefecto = esPartePrincipal
+      ? PENTAGRAMA_MANO_DERECHA
+      : PENTAGRAMA_MANO_IZQUIERDA
+    // Las divisiones son locales a cada parte: no pueden compartirse al fusionarlas.
+    const estado: EstadoLectura = {
+      divisionesPorNegra: DIVISIONES_POR_NEGRA_DEFECTO,
+      indicacionCompas: [...INDICACION_COMPAS_DEFECTO] as [number, number],
+      armadura: ARMADURA_DEFECTO,
     }
 
-    for (const hijo of Array.from(elementoCompas.children)) {
-      switch (hijo.tagName) {
-        case 'attributes': {
-          leerAtributos(hijo, estado)
-          // La indicación vigente se refleja en este compás aunque aparezca en mitad de él.
-          compas.timeSignature = [...estado.indicacionCompas] as [number, number]
-          compas.keySignature = estado.armadura
-          break
-        }
-        case 'backup': {
-          const duracion = leerEnteroHijo(hijo, 'duration', 0)
-          cursorDivisiones = Math.max(0, cursorDivisiones - duracion)
-          break
-        }
-        case 'forward': {
-          const duracion = leerEnteroHijo(hijo, 'duration', 0)
-          cursorDivisiones += duracion
-          break
-        }
-        case 'harmony': {
-          const simbolo = leerSimboloAcorde(hijo)
-          if (simbolo) {
-            const desplazamiento = leerEnteroHijo(hijo, 'offset', 0)
-            const inicio = Math.max(0, cursorDivisiones + desplazamiento)
-            acordes.push({
-              symbol: simbolo,
-              startBeat: inicio / estado.divisionesPorNegra,
-            })
-          }
-          break
-        }
-        case 'note': {
-          const duracionTexto = hijoDirecto(hijo, 'duration')?.textContent?.trim()
-          const duracionDivisiones = duracionTexto ? Number.parseInt(duracionTexto, 10) : 0
-          const esGracia = Boolean(hijoDirecto(hijo, 'grace'))
-          const esAcorde = Boolean(hijoDirecto(hijo, 'chord'))
-          const esSilencio = Boolean(hijoDirecto(hijo, 'rest'))
+    hijosDirectos(parte, 'measure').forEach((elementoCompas, indiceCompas) => {
+      const numero = Number.parseInt(elementoCompas.getAttribute('number') ?? '', 10)
+      const numeroCompas = Number.isFinite(numero) ? numero : indiceCompas + 1
 
-          // Un silencio avanza el cursor sin generar evento, igual que una nota normal.
-          if (esSilencio) {
-            if (!esGracia && !esAcorde) cursorDivisiones += duracionDivisiones
+      let compas = compases[indiceCompas]
+      if (!compas) {
+        compas = {
+          number: numeroCompas,
+          timeSignature: [...estado.indicacionCompas] as [number, number],
+          keySignature: estado.armadura,
+          events: [],
+        }
+        compases[indiceCompas] = compas
+      }
+
+      const eventos = compas.events
+      const acordes: ChordSymbol[] = []
+      let cursorDivisiones = 0
+      let ultimoInicioDivisiones = 0
+      let contadorNotas = eventos.length
+
+      for (const hijo of Array.from(elementoCompas.children)) {
+        switch (hijo.tagName) {
+          case 'attributes': {
+            leerAtributos(hijo, estado)
+            if (esPartePrincipal) {
+              // La indicación vigente se refleja en este compás aunque aparezca en mitad de él.
+              compas.timeSignature = [...estado.indicacionCompas] as [number, number]
+              compas.keySignature = estado.armadura
+            }
             break
           }
-
-          let inicioDivisiones: number
-          if (esGracia) {
-            inicioDivisiones = cursorDivisiones
-          } else if (esAcorde) {
-            // Las notas de acorde comparten el inicio de la nota anterior y no mueven el cursor.
-            inicioDivisiones = ultimoInicioDivisiones
-          } else {
-            inicioDivisiones = cursorDivisiones
-            ultimoInicioDivisiones = inicioDivisiones
-            cursorDivisiones += duracionDivisiones
+          case 'backup': {
+            const duracion = leerEnteroHijo(hijo, 'duration', 0)
+            cursorDivisiones = Math.max(0, cursorDivisiones - duracion)
+            break
           }
+          case 'forward': {
+            const duracion = leerEnteroHijo(hijo, 'duration', 0)
+            cursorDivisiones += duracion
+            break
+          }
+          case 'harmony': {
+            // Los cifrados se leen solo de la primera parte para no duplicar los repetidos.
+            if (!esPartePrincipal) break
+            const simbolo = leerSimboloAcorde(hijo)
+            if (simbolo) {
+              const desplazamiento = leerEnteroHijo(hijo, 'offset', 0)
+              const inicio = Math.max(0, cursorDivisiones + desplazamiento)
+              acordes.push({
+                symbol: simbolo,
+                startBeat: inicio / estado.divisionesPorNegra,
+              })
+            }
+            break
+          }
+          case 'note': {
+            const duracionTexto = hijoDirecto(hijo, 'duration')?.textContent?.trim()
+            const duracionDivisiones = duracionTexto ? Number.parseInt(duracionTexto, 10) : 0
+            const esGracia = Boolean(hijoDirecto(hijo, 'grace'))
+            const esAcorde = Boolean(hijoDirecto(hijo, 'chord'))
+            const esSilencio = Boolean(hijoDirecto(hijo, 'rest'))
 
-          const altura = hijoDirecto(hijo, 'pitch')
-          if (!altura) break
-          const paso = hijoDirecto(altura, 'step')?.textContent?.trim().toUpperCase()
-          if (!paso) break
-          const alteracion = leerAlteracion(hijoDirecto(altura, 'alter'))
-          const octava = leerEnteroHijo(altura, 'octave', OCTAVA_DEFECTO_MUSICXML)
-          const pentagrama = leerEnteroHijo(hijo, 'staff', PENTAGRAMA_MANO_DERECHA)
-          const voz = leerEnteroHijo(hijo, 'voice', VOZ_DEFECTO)
-          const ligaduras = leerLigaduras(hijo)
+            // Un silencio avanza el cursor sin generar evento, igual que una nota normal.
+            if (esSilencio) {
+              if (!esGracia && !esAcorde) cursorDivisiones += duracionDivisiones
+              break
+            }
 
-          eventos.push({
-            id: `c${numeroCompas}-n${contadorNotas + 1}`,
-            midi: midiDesdeAltura(paso, alteracion, octava),
-            pitchName: formatearAltura(paso, alteracion, octava),
-            startBeat: inicioDivisiones / estado.divisionesPorNegra,
-            durationBeats: esGracia ? 0 : duracionDivisiones / estado.divisionesPorNegra,
-            voice: voz,
-            hand: manoDesdePentagrama(pentagrama),
-            ...(esGracia ? { isGraceNote: true } : {}),
-            ...(ligaduras.tieStart ? { tieStart: true } : {}),
-            ...(ligaduras.tieStop ? { tieStop: true } : {}),
-          })
-          contadorNotas += 1
-          break
+            let inicioDivisiones: number
+            if (esGracia) {
+              inicioDivisiones = cursorDivisiones
+            } else if (esAcorde) {
+              // Las notas de acorde comparten el inicio de la nota anterior y no mueven el cursor.
+              inicioDivisiones = ultimoInicioDivisiones
+            } else {
+              inicioDivisiones = cursorDivisiones
+              ultimoInicioDivisiones = inicioDivisiones
+              cursorDivisiones += duracionDivisiones
+            }
+
+            const altura = hijoDirecto(hijo, 'pitch')
+            if (!altura) break
+            const paso = hijoDirecto(altura, 'step')?.textContent?.trim().toUpperCase()
+            if (!paso) break
+            const alteracion = leerAlteracion(hijoDirecto(altura, 'alter'))
+            const octava = leerEnteroHijo(altura, 'octave', OCTAVA_DEFECTO_MUSICXML)
+            const pentagrama = leerEnteroHijo(hijo, 'staff', pentagramaPorDefecto)
+            const voz = leerEnteroHijo(hijo, 'voice', VOZ_DEFECTO)
+            const ligaduras = leerLigaduras(hijo)
+
+            eventos.push({
+              id: `c${compas.number}-n${contadorNotas + 1}`,
+              midi: midiDesdeAltura(paso, alteracion, octava),
+              pitchName: formatearAltura(paso, alteracion, octava),
+              startBeat: inicioDivisiones / estado.divisionesPorNegra,
+              durationBeats: esGracia ? 0 : duracionDivisiones / estado.divisionesPorNegra,
+              voice: voz,
+              hand: manoDesdePentagrama(pentagrama),
+              ...(esGracia ? { isGraceNote: true } : {}),
+              ...(ligaduras.tieStart ? { tieStart: true } : {}),
+              ...(ligaduras.tieStop ? { tieStop: true } : {}),
+            })
+            contadorNotas += 1
+            break
+          }
+          default:
+            break
         }
-        default:
-          break
       }
-    }
 
-    if (acordes.length > 0) compas.chords = acordes
-    compases.push(compas)
+      if (acordes.length > 0) compas.chords = acordes
+    })
   })
 
   return {
