@@ -6,11 +6,11 @@ análisis tonal de [`src/armonia/analisisTonal.ts`](../src/armonia/analisisTonal
 y su integración con el generador de mano izquierda de
 [`src/acompanamiento/chordToAccompaniment.ts`](../src/acompanamiento/chordToAccompaniment.ts).
 
-El objetivo de la opción **ARMONIZAR** es proponer, para cada compás que todavía
-no tiene cifrado, el acorde diatónico que mejor explica la melodía y la mano
-izquierda existentes, devolviendo además dos alternativas por compás para que el
-usuario pueda revisarlas. Todo el proceso es determinista, se ejecuta en el
-cliente y no utiliza IA ni aleatoriedad.
+El objetivo de la opción **ARMONIZAR** es proponer, para cada compás con notas,
+el acorde diatónico que mejor explica la melodía y la mano izquierda existentes,
+devolviendo además dos alternativas por compás para que el usuario pueda
+revisarlas y cambiarlas, incluso escribiendo un cifrado libre. Todo el proceso
+es determinista, se ejecuta en el cliente y no utiliza IA ni aleatoriedad.
 
 ## 1. Flujo general dentro de la aplicación
 
@@ -26,11 +26,11 @@ ScoreModel original ──► transposición opcional
         ▼
 aplicarPerfil(...)  ──► partituraSimplificada
         │
-        ├─► armonizarMelodia(partituraSimplificada)
-        │       └─► propuestasArmonicas: un candidato elegido + hasta 3 alternativas por compás sin cifrado
+        ├─► armonizarMelodia(partituraSimplificada, { seleccion: seleccionCifrado })
+        │       └─► propuestasArmonicas: un cifrado efectivo + hasta 3 alternativas por compás con notas o cifrado
         │
         ├─► aplicarPropuestaArmonica(partituraSimplificada, propuestas, seleccionCifrado)
-        │       └─► añade <harmony> sugerido (isSuggested: true) en los compases sin cifrado
+        │       └─► añade <harmony> sugerido en compases sin cifrado y respeta o sustituye el cifrado según la selección manual
         │
         └─► chordToAccompaniment(...)  (solo si "Acompañar mano izquierda con acordes" está activo)
                 └─► construye la mano izquierda con el patrón elegido
@@ -46,11 +46,14 @@ En [`src/App.tsx`](../src/App.tsx) hay dos formas de activar el armonizador:
 Consecuencias importantes del flujo:
 
 - Si la partitura ya trae acordes, el control de «Añadir cifrado basado en el
-  acompañamiento actual» no se muestra y el armonizador **solo completa los
-  compases sin cifrado**. Los acordes originales nunca se sustituyen.
+  acompañamiento actual» no se muestra. Con acompañamiento activo, el
+  armonizador devuelve propuesta también para los compases con cifrado original
+  (`existente: true`), que se conserva salvo que el usuario elija otro acorde.
 - Si hay acompañamiento activo y la partitura ya trae acordes, se usan esos
-  acordes para la mano izquierda y el armonizador propone acordes únicamente en
-  los compases que no tenían cifrado.
+  acordes para la mano izquierda y el armonizador completa los compases que no
+  tenían cifrado.
+- La edición de acordes se hace en el **inspector de cifrado** del margen
+  derecho, sobre el compás marcado con un clic en la partitura.
 - `partituraSimplificada` es la entrada real: las reglas de simplificación
   activas pueden haber eliminado notas, haber marcado la melodía principal con
   `isMelody` o haber modificado la mano izquierda antes del análisis armónico.
@@ -82,11 +85,13 @@ Antes de proponer nada se busca el último cifrado válido del compás:
 - Se descartan cifrados vacíos o que `tonal` (`Chord.get`) no reconozca.
 - Si hay varios, se ordenan por `startBeat` y se toma el de mayor posición
   (`ultimoCifrado`).
-- Si el compás tiene algún cifrado válido, **no se genera propuesta** para ese
-  compás. Su grado diatónico (si la fundamental coincide con una de las siete
-  tríadas de la tonalidad) se guarda como `gradoPrevio` para condicionar la
-  transición del compás siguiente. Si el acorde no es diatónico, `gradoPrevio`
-  queda en `null` y se interrumpe el encadenamiento de transiciones.
+- Si el compás tiene algún cifrado válido, ese cifrado pasa a ser su `elegido`
+  (`existente: true`) y su grado diatónico (si la fundamental coincide con una
+  de las siete tríadas de la tonalidad) se guarda como `gradoPrevio` para
+  condicionar la transición del compás siguiente. Si el acorde no es diatónico,
+  `gradoPrevio` queda en `null` y se interrumpe el encadenamiento de
+  transiciones. El compás sigue recibiendo sus alternativas para poder editarlo,
+  pero `aplicarPropuestaArmonica` no lo modifica si no hay selección manual.
 
 ### 2.3. Notas de melodía
 
@@ -268,10 +273,22 @@ resolución en tónica.
 
 ## 7. Selección de candidatos y propuestas
 
-Para cada compás sin cifrado se puntúan las siete tríadas diatónicas, se ordenan
-de mayor a menor puntuación y se conservan las `maxCandidatos` mejores. El valor
-por defecto es `3` (`OPCIONES_ARMONIZACION_DEFECTO`), que cumple el criterio de
-devolver 2–3 alternativas por compás.
+Para cada compás con melodía (o con cifrado existente) se puntúan las siete
+tríadas diatónicas, se ordenan de mayor a menor puntuación y se conservan las
+`maxCandidatos` mejores. El valor por defecto es `3`
+(`OPCIONES_ARMONIZACION_DEFECTO`), que cumple el criterio de devolver 2–3
+alternativas por compás. Los compases sin notas y sin cifrado no reciben
+propuesta, aunque el inspector permite escribirles un acorde a mano.
+
+`OpcionesArmonizacion.seleccion` es el mapa `índice → símbolo` elegido a mano.
+El armonizador lo normaliza con `normalizarSimboloAcorde` y, en cada compás:
+
+1. Puntúa los candidatos con el `gradoPrevio` del compás anterior.
+2. Fija `elegido` al cifrado manual válido, si existe; si no, al cifrado
+   original; si tampoco, al mejor candidato.
+3. Actualiza `gradoPrevio` con el grado diatónico de ese cifrado efectivo (o
+   con el mejor candidato cuando no hay cifrado previo), de modo que cambiar un
+   acorde a mano recalcula las propuestas de los compases siguientes.
 
 Cada `PropuestaArmonica` contiene:
 
@@ -280,7 +297,8 @@ Cada `PropuestaArmonica` contiene:
   indice: number          // índice del compás en score.measures (clave estable)
   numeroCompas: number    // número visible en la partitura
   candidatos: { symbol: string; puntuacion: number }[] // top 3 ordenado
-  elegido: string         // candidatos[0].symbol
+  elegido: string         // selección manual ?? cifrado original ?? candidatos[0].symbol
+  existente: boolean      // true si el compás ya traía cifrado en la partitura
 }
 ```
 
@@ -339,23 +357,31 @@ existentes y las selecciones manuales.
 ## 9. Aplicación de la propuesta al modelo
 
 `aplicarPropuestaArmonica(score, propuestas, seleccion)` devuelve una copia de la
-partitura y aplica estos pasos:
+partitura y aplica estos pasos a cada compás:
 
-1. Localiza cada propuesta por su índice de compás.
-2. Si el compás ya tiene algún cifrado, lo deja intacto.
-3. Si no tiene cifrado y existe propuesta, elige el símbolo de `seleccion[indice]`
-   si el usuario ha cambiado manualmente ese compás; en caso contrario usa
-   `propuesta.elegido`.
-4. Escribe en el compás `chords: [{ symbol, startBeat: 0, isSuggested: true }]`:
-   un único cifrado sugerido al inicio del compás.
+1. Si `seleccion[indice]` existe y `tonal` lo reconoce, escribe en el compás
+   `chords: [{ symbol, startBeat: 0 }]` con ese único acorde al inicio. Si el
+   compás no tenía cifrado propio, el acorde lleva `isSuggested: true`; si lo
+   tenía, la selección sustituye su cifrado original (deja de marcarse como
+   sugerido).
+2. Si no hay selección manual y el compás ya tiene algún cifrado, lo deja
+   intacto (incluidos varios acordes por compás).
+3. Si no tiene cifrado y existe propuesta, escribe
+   `chords: [{ symbol: propuesta.elegido, startBeat: 0, isSuggested: true }]`.
+4. Si el símbolo manual no es válido, se ignora y se aplican las reglas
+   anteriores.
 
-La interfaz [`src/componentes/RevisorCifrado.tsx`](../src/componentes/RevisorCifrado.tsx)
-muestra, para cada compás con propuesta, un selector con los candidatos
-ordenados. Al cambiar un selector se actualiza `seleccionCifrado` (un mapa
-`índice → símbolo`); el botón **Aceptar sugerencia** vacía ese mapa y vuelve a
-la elección automática (`elegido`). El cifrado se dibuja en OSMD porque
-`aplicarPropuestaArmonica` lo incorpora al `ScoreModel` antes de re-serializar
-el MusicXML de la vista visible.
+La interfaz [`src/componentes/InspectorCifrado.tsx`](../src/componentes/InspectorCifrado.tsx)
+vive en el margen derecho y trabaja sobre el compás marcado con un clic en la
+partitura. Muestra el cifrado efectivo, su estado (*Propuesta automática*,
+*Cifrado original* o *Elegido por ti*), los tres candidatos con su puntuación,
+una entrada libre validada con `normalizarSimboloAcorde` (`am` → `Am`, `G7`,
+`F/A`…) y los botones para volver al cifrado base del compás, deshacer el
+último cambio o restablecer todos. Cada cambio se guarda en `seleccionCifrado`
+(`índice → símbolo`) con historial de deshacer, se mantiene al cambiar de perfil
+y se transpone con la armadura del compás al cambiar la transposición. El
+cifrado se dibuja en OSMD porque `aplicarPropuestaArmonica` lo incorpora al
+`ScoreModel` antes de re-serializar el MusicXML de la vista visible.
 
 ## 10. Del cifrado a la mano izquierda: `chordToAccompaniment`
 
@@ -446,6 +472,7 @@ de altura enarmónico coherente con la armadura del compás
 | Constante | Valor | Uso |
 | --- | ---: | --- |
 | `OPCIONES_ARMONIZACION_DEFECTO.maxCandidatos` | `3` | Número de candidatos devueltos por compás |
+| `OPCIONES_ARMONIZACION_DEFECTO.seleccion` | `{}` | Selección manual de cifrado por índice de compás |
 | `TOLERANCIA_METRICA_BEATS` | `1e-6` | Comparación de posiciones y duraciones |
 | `PESO_TIEMPO_FUERTE` | `1.5` | Multiplicador de notas en tiempo fuerte |
 | `PESO_TIEMPO_DEBIL` | `1` | Multiplicador de notas en tiempo débil |
@@ -475,8 +502,9 @@ La lógica de análisis tonal (`semitonoDesdeClaseAltura`, `obtenerEscalaTonalid
   cifrados por compás si ya venían en la partitura.
 - La tonalidad se toma de la armadura del MusicXML; no se hace detección
   automática de tonalidad a partir de las notas.
-- Los compases con cifrado existente se omiten en las propuestas y se respetan
-  tal cual.
+- Los compases con cifrado existente se respetan tal cual salvo que el usuario
+  elija otro acorde para ese compás; esa edición manual sustituye su cifrado
+  por un único acorde al inicio del compás.
 - Las transiciones explícitas son solo `V → I`, `IV → V` y `ii → V`; el resto de
   coherencia procede de los pesos de grado y de la resolución final.
 - La tesitura de la mano izquierda usada por `chordToAccompaniment` es fija

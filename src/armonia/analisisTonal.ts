@@ -161,6 +161,17 @@ export function obtenerAcordeTonal(simbolo: string): AcordeTonal | null {
 }
 
 /**
+ * Valida un cifrado escrito a mano y lo devuelve con la grafía canónica de `tonal`.
+ * @param texto Cifrado introducido por el usuario, por ejemplo `am` o `G7`.
+ * @returns Símbolo canónico como `Am` o `G7`, o `null` si está vacío o no se reconoce.
+ */
+export function normalizarSimboloAcorde(texto: string): string | null {
+  const limpio = texto.trim()
+  if (!limpio) return null
+  return obtenerAcordeTonal(limpio)?.simbolo ?? null
+}
+
+/**
  * Detecta el acorde formado por un grupo de alturas MIDI mediante `Chord.detect`.
  * @param midis Alturas MIDI del grupo.
  * @returns Cifrado detectado con notas validadas, o `null` si no hay acorde.

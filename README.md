@@ -8,7 +8,7 @@ Todo el procesamiento del MVP ocurre en el cliente: sin servidor ni IA, con regl
 
 - **Importación MusicXML** (plano o `.mxl` comprimido) con doble pentagrama y cifrado de acordes (`<harmony>`), normalizado a un modelo interno propio y re-serializable sin pérdida.
 - **Diagnóstico de dificultad** antes y después de simplificar: densidad armónica, complejidad rítmica, extensión y saltos, tonalidad y tipo de partitura.
-- **Nivelador por perfiles**: *Principiante Inicial*, *Principiante*, *Intermedio Inicial* y *Original*, con interruptores finos por regla y por mano:
+- **Nivelador por perfiles**: *Principiante*, *Intermedio Inicial* y *Original*, con interruptores finos por regla y por mano:
   - quitar adornos (trinos, mordentes, *grace notes*),
   - colapsar arpegios,
   - reducir densidad de acordes,
@@ -16,7 +16,7 @@ Todo el procesamiento del MVP ocurre en el cliente: sin servidor ni IA, con regl
   - estabilizar el ritmo.
 - **Protección de la melodía** principal en todas las transformaciones.
 - **Acompañamiento por acordes**: sustituir la mano izquierda o añadir una voz nueva, con patrones de 1, 2 y 4 acordes por compás, acorde quebrado en grupos (fundamental y 3ª + 5ª), arpegio y bajo Alberti, con densidad configurable (1 nota por blanca, 1 o 2 por negra) y conducción de voces.
-- **Armonizador automático** de melodías con candidatos editables por compás y opción de añadir cifrado sobre el acompañamiento actual cuando la partitura no trae acordes.
+- **Armonizador automático** de melodías con inspector de cifrado por compás en el margen derecho (alternativas propuestas con puntuación, cifrado libre validado, deshacer y restablecer) y opción de añadir cifrado sobre el acompañamiento actual cuando la partitura no trae acordes.
 - **Reproducción** con sonido de piano muestreado (`smplr`) y control de velocidad (50 %, 75 %, 100 %) sin alterar la afinación.
 - **Renderizado de partitura** con OpenSheetMusicDisplay, coloreado de notas por nombre activado por defecto, cifrado visible en el pentagrama y vista Original / Simplificada.
 - **Edición de título y subtítulo** de la obra desde la cabecera de la partitura.

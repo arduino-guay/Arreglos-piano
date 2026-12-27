@@ -9,7 +9,6 @@ import {
   type ModoManoIzquierda,
   type PatronAcompanamiento,
 } from '../acompanamiento/chordToAccompaniment'
-import type { PropuestaArmonica } from '../armonia/melodyHarmonizer'
 import type { Hand, ScoreModel, VistaPartitura } from '../modelo/tipos'
 import type {
   IdPerfilDificultad,
@@ -18,7 +17,6 @@ import type {
   PerfilDificultad,
   ReglasActivas,
 } from '../simplificacion/perfiles'
-import { RevisorCifrado } from './RevisorCifrado'
 
 const ETIQUETAS_MODO_MANO: readonly { id: ModoManoIzquierda; etiqueta: string }[] = [
   { id: 'sustituir', etiqueta: 'Sustituir mano izquierda' },
@@ -48,8 +46,6 @@ interface PropsPanelControl {
   cantidadNotasAcorde: CantidadNotasAcorde
   densidadAcompanamiento: DensidadAcompanamiento
   modoAcompanamiento: ModoManoIzquierda
-  propuestasArmonicas: readonly PropuestaArmonica[]
-  seleccionCifrado: Readonly<Record<number, string>>
   onCambiarPerfil: (id: IdPerfilDificultad) => void
   onAlternarRegla: (regla: IdRegla, activa: boolean) => void
   onAlternarMano: (mano: Hand, activa: boolean) => void
@@ -59,8 +55,6 @@ interface PropsPanelControl {
   onCambiarCantidadNotas: (cantidad: CantidadNotasAcorde) => void
   onCambiarDensidad: (densidad: DensidadAcompanamiento) => void
   onCambiarModo: (modo: ModoManoIzquierda) => void
-  onSeleccionarCifrado: (indice: number, symbol: string) => void
-  onAceptarSugerencia: () => void
 }
 
 /**
@@ -84,8 +78,6 @@ export function PanelControl({
   cantidadNotasAcorde,
   densidadAcompanamiento,
   modoAcompanamiento,
-  propuestasArmonicas,
-  seleccionCifrado,
   onCambiarPerfil,
   onAlternarRegla,
   onAlternarMano,
@@ -95,8 +87,6 @@ export function PanelControl({
   onCambiarCantidadNotas,
   onCambiarDensidad,
   onCambiarModo,
-  onSeleccionarCifrado,
-  onAceptarSugerencia,
 }: PropsPanelControl) {
   const primeraMedida = partitura?.measures[0]
   const compasTexto = primeraMedida
@@ -106,9 +96,7 @@ export function PanelControl({
   const patronSeleccionado = obtenerPatronAcompanamiento(patronAcompanamiento)
   const disponible = Boolean(partitura)
   const fuenteCifrado = tieneAcordes
-    ? propuestasArmonicas.length > 0
-      ? 'Usa el cifrado existente y armoniza los compases sin acordes.'
-      : 'Usa el cifrado de la partitura.'
+    ? 'Parte del cifrado original y completa los compases sin acordes.'
     : 'Armoniza la melodía y la mano izquierda actual.'
   const accionMano =
     modoAcompanamiento === 'anadir'
@@ -302,12 +290,9 @@ export function PanelControl({
         )}
         <p className="perfil-descripcion">{estadoAcompanamiento}</p>
         {(acompanamientoActivo || anotarAcordes) && (
-          <RevisorCifrado
-            propuestas={propuestasArmonicas}
-            seleccion={seleccionCifrado}
-            onSeleccionar={onSeleccionarCifrado}
-            onAceptarSugerencia={onAceptarSugerencia}
-          />
+          <p className="perfil-descripcion">
+            Haz clic en un compás de la partitura para cambiar su acorde en el inspector.
+          </p>
         )}
       </section>
     </aside>

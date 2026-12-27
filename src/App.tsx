@@ -14,11 +14,13 @@ import { aplicarPropuestaArmonica, armonizarMelodia } from './armonia/melodyHarm
 import { construirLineaDeTiempo } from './audio/lineaDeTiempo'
 import { useReproductor } from './audio/useReproductor'
 import { CabeceraAplicacion } from './componentes/CabeceraAplicacion'
+import { InspectorCifrado } from './componentes/InspectorCifrado'
 import { NotasMargen } from './componentes/NotasMargen'
 import { PanelControl } from './componentes/PanelControl'
 import { VistaImpresion } from './componentes/VistaImpresion'
 import { VisorPartitura } from './componentes/VisorPartitura'
 import {
+  MAXIMO_PASOS_HISTORIAL_CIFRADO,
   SEMITONOS_TRANSPOSICION_MAXIMOS,
   SEMITONOS_TRANSPOSICION_MINIMOS,
   TITULO_DEFECTO,
@@ -30,7 +32,7 @@ import type { ScoreModel, VelocidadReproduccion, VistaPartitura } from './modelo
 import { serializarMusicXml } from './musicxml/modelToMusicXml'
 import { leerMusicXmlDeArchivo } from './musicxml/archivoMusicXml'
 import { parsearMusicXml } from './musicxml/musicXmlToModel'
-import { transponerPartitura } from './transposicion/transponerPartitura'
+import { transponerPartitura, transponerSeleccionCifrado } from './transposicion/transponerPartitura'
 import {
   aplicarPerfil,
   clonarReglasPerfil,
@@ -119,6 +121,8 @@ function App() {
     OPCIONES_ACOMPANAMIENTO_DEFECTO.modo,
   )
   const [seleccionCifrado, setSeleccionCifrado] = useState<Record<number, string>>({})
+  const [historialCifrado, setHistorialCifrado] = useState<Record<number, string>[]>([])
+  const [versionPartitura, setVersionPartitura] = useState(0)
   const [transposicion, setTransposicion] = useState(TRANSPOSICION_DEFECTO_SEMITONOS)
   const [vistaImpresion, setVistaImpresion] = useState(false)
   const [tituloEditado, setTituloEditado] = useState<string | null>(null)
@@ -159,9 +163,9 @@ function App() {
   const propuestasArmonicas = useMemo(
     () =>
       partituraSimplificada && (acompanamientoActivo || anotarAcordesActivo)
-        ? armonizarMelodia(partituraSimplificada)
+        ? armonizarMelodia(partituraSimplificada, { seleccion: seleccionCifrado })
         : [],
-    [partituraSimplificada, acompanamientoActivo, anotarAcordesActivo],
+    [partituraSimplificada, acompanamientoActivo, anotarAcordesActivo, seleccionCifrado],
   )
   const partituraConAcompanamiento = useMemo(() => {
     if (!partituraSimplificada) return null
@@ -246,10 +250,12 @@ function App() {
     ? construirLineaDeTiempo(partituraVista, velocidad).duracionTotalSegundos
     : 0
 
-  /** Detiene la reproducción antes de aplicar cambios que recomponen la partitura o el MusicXML. */
+  /**
+   * Detiene la reproducción antes de aplicar cambios que recomponen la partitura
+   * o el MusicXML. Conserva el compás marcado para no perder el punto de edición.
+   */
   const detenerAntesDeCambiar = (): void => {
     if (reproductor.reproduciendo || reproductor.cargando) reproductor.detener()
-    setCompasMarcado(null)
   }
 
   /** Marca un compás pulsado con el ratón y sitúa la reproducción en su inicio. */
@@ -265,7 +271,6 @@ function App() {
     const perfil = obtenerPerfilDificultad(nuevoId)
     setIdPerfil(nuevoId)
     setReglasActivas(clonarReglasPerfil(perfil))
-    setSeleccionCifrado({})
     setVista(nuevoId === 'original' ? 'original' : 'simplificada')
   }
 
@@ -329,18 +334,43 @@ function App() {
     if (acompanamientoActivo) setVista('simplificada')
   }
 
-  /** Fija el cifrado elegido manualmente para un compás propuesto. */
-  const seleccionarCifrado = (indice: number, symbol: string): void => {
+  /** Guarda una nueva selección de cifrado conservando la anterior para deshacer. */
+  const guardarSeleccionCifrado = (nueva: Record<number, string>): void => {
     detenerAntesDeCambiar()
-    setSeleccionCifrado((previa) => ({ ...previa, [indice]: symbol }))
+    setHistorialCifrado((historial) =>
+      [...historial, seleccionCifrado].slice(-MAXIMO_PASOS_HISTORIAL_CIFRADO),
+    )
+    setSeleccionCifrado(nueva)
     setVista('simplificada')
   }
 
-  /** Descarta las elecciones manuales y vuelve a la sugerencia global del armonizador. */
-  const aceptarSugerenciaCifrado = (): void => {
+  /** Fija el cifrado elegido manualmente para un compás. */
+  const seleccionarCifrado = (indice: number, symbol: string): void => {
+    guardarSeleccionCifrado({ ...seleccionCifrado, [indice]: symbol })
+  }
+
+  /** Quita el cambio manual de un compás y vuelve a su cifrado base. */
+  const restablecerCifradoCompas = (indice: number): void => {
+    if (!(indice in seleccionCifrado)) return
+    const copia = { ...seleccionCifrado }
+    delete copia[indice]
+    guardarSeleccionCifrado(copia)
+  }
+
+  /** Deshace el último cambio de cifrado recuperando la selección anterior. */
+  const deshacerCifrado = (): void => {
+    const anterior = historialCifrado[historialCifrado.length - 1]
+    if (!anterior) return
     detenerAntesDeCambiar()
-    setSeleccionCifrado({})
+    setHistorialCifrado(historialCifrado.slice(0, -1))
+    setSeleccionCifrado(anterior)
     setVista('simplificada')
+  }
+
+  /** Descarta todos los cambios manuales de cifrado y vuelve a la propuesta (se puede deshacer). */
+  const descartarCambiosCifrado = (): void => {
+    if (Object.keys(seleccionCifrado).length === 0) return
+    guardarSeleccionCifrado({})
   }
 
   /** Abre la edición del título y el subtítulo con los valores visibles actuales. */
@@ -372,26 +402,35 @@ function App() {
     setVista(nuevaVista)
   }
 
-  /** Cambia el transporte en semitonos dentro del rango permitido y limpia cifrados manuales. */
+  /** Cambia el transporte en semitonos dentro del rango permitido y transpone los cifrados manuales. */
   const cambiarTransposicion = (nuevoDesplazamiento: number): void => {
     detenerAntesDeCambiar()
     const limitado = Math.max(
       SEMITONOS_TRANSPOSICION_MINIMOS,
       Math.min(SEMITONOS_TRANSPOSICION_MAXIMOS, nuevoDesplazamiento),
     )
+    const desplazamiento = limitado - transposicion
+    if (partitura && desplazamiento !== 0) {
+      setSeleccionCifrado(transponerSeleccionCifrado(partitura, seleccionCifrado, desplazamiento))
+      setHistorialCifrado((historial) =>
+        historial.map((paso) => transponerSeleccionCifrado(partitura, paso, desplazamiento)),
+      )
+    }
     setTransposicion(limitado)
-    setSeleccionCifrado({})
   }
 
   /** Lee el archivo seleccionado (XML plano o MXL comprimido) y actualiza el estado. */
   const manejarArchivo = (archivo: File): void => {
     detenerAntesDeCambiar()
+    setCompasMarcado(null)
     void leerMusicXmlDeArchivo(archivo)
       .then((contenido) => {
         setEstado(analizarXml(contenido, archivo.name))
         setAcompanamientoActivo(false)
         setAnotarAcordes(false)
         setSeleccionCifrado({})
+        setHistorialCifrado([])
+        setVersionPartitura((version) => version + 1)
         setTransposicion(TRANSPOSICION_DEFECTO_SEMITONOS)
         setTituloEditado(null)
         setSubtituloEditado(null)
@@ -440,6 +479,8 @@ function App() {
     )
   }
 
+  const editorCifradoActivo = acompanamientoActivo || anotarAcordesActivo
+
   return (
     <div className="aplicacion">
       <CabeceraAplicacion
@@ -476,8 +517,6 @@ function App() {
           cantidadNotasAcorde={cantidadNotasAcorde}
           densidadAcompanamiento={densidadAcompanamiento}
           modoAcompanamiento={modoAcompanamiento}
-          propuestasArmonicas={propuestasArmonicas}
-          seleccionCifrado={seleccionCifrado}
           onCambiarPerfil={cambiarPerfil}
           onAlternarRegla={alternarRegla}
           onAlternarMano={alternarMano}
@@ -487,8 +526,6 @@ function App() {
           onCambiarCantidadNotas={cambiarCantidadNotasAcorde}
           onCambiarDensidad={cambiarDensidadAcompanamiento}
           onCambiarModo={cambiarModoAcompanamiento}
-          onSeleccionarCifrado={seleccionarCifrado}
-          onAceptarSugerencia={aceptarSugerenciaCifrado}
         />
 
         <main className="principal">
@@ -534,7 +571,7 @@ function App() {
             </div>
           </div>
 
-          <div className="marco">
+          <div className={`marco${editorCifradoActivo ? ' marco-con-inspector' : ''}`}>
             <section className="hoja" aria-label="Partitura">
               {partituraVista ? (
                 <>
@@ -598,6 +635,7 @@ function App() {
 
                   <VisorPartitura
                     xml={xmlVista}
+                    versionPartitura={versionPartitura}
                     reproduciendo={reproductor.reproduciendo}
                     obtenerPosicionBeats={reproductor.obtenerPosicionBeats}
                     colorearNotas={colorearNotas}
@@ -635,7 +673,23 @@ function App() {
               validacion={validacion}
               diagnosticoOriginal={diagnosticoOriginal}
               diagnosticoSimplificado={diagnosticoSimplificado}
-            />
+            >
+              {editorCifradoActivo && (
+                <InspectorCifrado
+                  propuestas={propuestasArmonicas}
+                  totalCompases={totalCompases}
+                  indiceMarcado={compasMarcado?.indice ?? null}
+                  seleccion={seleccionCifrado}
+                  hayCambios={Object.keys(seleccionCifrado).length > 0}
+                  puedeDeshacer={historialCifrado.length > 0}
+                  onMarcarCompas={marcarCompas}
+                  onCambiarCifrado={seleccionarCifrado}
+                  onRestablecerCompas={restablecerCifradoCompas}
+                  onDeshacer={deshacerCifrado}
+                  onDescartarCambios={descartarCambiosCifrado}
+                />
+              )}
+            </NotasMargen>
           </div>
         </main>
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { compas, nota, partitura } from '../simplificacion/ayudantesPrueba'
-import { transponerPartitura } from './transponerPartitura'
+import { transponerPartitura, transponerSeleccionCifrado } from './transponerPartitura'
 import { transponerSimboloAcorde, transponerTonalidad } from './transposicionTonal'
 
 describe('transposición de partitura', () => {
@@ -59,5 +59,15 @@ describe('transposición de partitura', () => {
     expect(transponerSimboloAcorde('Cmaj7', 2, 'D')).toBe('Dmaj7')
     expect(transponerSimboloAcorde('Bb', 2, 'C')).toBe('C')
     expect(transponerSimboloAcorde('no-es-acorde', 2, 'D')).toBe('no-es-acorde')
+  })
+
+  it('transpone la selección manual de cifrado con la armadura de cada compás', () => {
+    const original = partitura(
+      compas([], { keySignature: 'C', number: 1 }),
+      compas([], { keySignature: 'C', number: 2 }),
+    )
+    const transpuesta = transponerSeleccionCifrado(original, { 0: 'Am', 1: 'G7' }, 2)
+    expect(transpuesta).toEqual({ 0: 'Bm', 1: 'A7' })
+    expect(transponerSeleccionCifrado(original, { 0: 'Am' }, 0)).toEqual({ 0: 'Am' })
   })
 })

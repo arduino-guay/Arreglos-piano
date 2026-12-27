@@ -1,4 +1,5 @@
 import {
+  normalizarSimboloAcorde,
   obtenerAcordeTonal,
   obtenerAcordesDiatonicos,
   obtenerEscalaTonalidad,
@@ -14,27 +15,32 @@ export interface CandidatoAcorde {
   puntuacion: number
 }
 
-/** Propuesta de armonización para un compás que no tiene cifrado. */
+/** Propuesta de armonización editable para un compás. */
 export interface PropuestaArmonica {
   /** Índice del compás dentro de `ScoreModel.measures` (clave estable para edición). */
   indice: number
   /** Número de compás visible en la partitura. */
   numeroCompas: number
-  /** Mejores candidatos para el compás; el primero es el elegido. */
+  /** Mejores candidatos para el compás, ordenados de mayor a menor puntuación. */
   candidatos: CandidatoAcorde[]
-  /** Cifrado recomendado por el armonizador. */
+  /** Cifrado efectivo: el elegido a mano, el existente o el mejor candidato. */
   elegido: string
+  /** `true` si el compás ya traía cifrado en la partitura de entrada. */
+  existente: boolean
 }
 
 /** Opciones del armonizador automático (RF-06). */
 export interface OpcionesArmonizacion {
   /** Número máximo de candidatos devueltos por compás. */
   maxCandidatos: number
+  /** Cifrado elegido a mano por índice de compás; encadena las propuestas siguientes. */
+  seleccion: Readonly<Record<number, string>>
 }
 
-/** Opciones por defecto: top 3 candidatos por compás (RF-06.2). */
+/** Opciones por defecto: top 3 candidatos por compás (RF-06.2) y sin selección manual. */
 export const OPCIONES_ARMONIZACION_DEFECTO: OpcionesArmonizacion = {
   maxCandidatos: 3,
+  seleccion: {},
 }
 
 /** Posiciones (en negras) de los tiempos fuertes según la indicación de compás. */
@@ -308,10 +314,13 @@ function ultimoCifrado(compas: Measure): string | null {
  * cifrado puntúa las tríadas diatónicas de su tonalidad con la melodía y la mano
  * izquierda actual, aplica pesos en tiempos fuertes, transiciones naturales y
  * resolución final en la tónica. Devuelve los mejores candidatos por compás.
+ * Devuelve propuesta para todo compás con melodía o con cifrado existente:
+ * los compases con cifrado conservan ese cifrado como `elegido` y `existente`.
+ * La selección manual de un compás se usa como grado previo del siguiente.
  * Es una función pura: no muta la partitura de entrada.
  * @param score Partitura a armonizar.
  * @param opciones Parciales que sobrescriben las opciones por defecto.
- * @returns Propuestas ordenadas por compás; solo incluye compases sin cifrado.
+ * @returns Propuestas ordenadas por compás; solo omite compases sin notas ni cifrado.
  */
 export function armonizarMelodia(
   score: ScoreModel,
@@ -331,16 +340,19 @@ export function armonizarMelodia(
     if (candidatos.length === 0) return
 
     const cifradoExistente = ultimoCifrado(compas)
-    if (cifradoExistente) {
-      gradoPrevio = gradoDeSimbolo(cifradoExistente, candidatos)
-      return
-    }
+    const seleccionManual = normalizarSimboloAcorde(opcionesCompletas.seleccion[indice] ?? '')
+    const cifradoEfectivo = seleccionManual ?? cifradoExistente
 
     const melodiaDerecha = eventosMelodia(compas)
     const izquierda = eventosIzquierda(compas)
     const melodia = melodiaDerecha.length > 0 ? melodiaDerecha : izquierda
     const evidenciaIzquierda = melodiaDerecha.length > 0 ? izquierda : []
-    if (melodia.length === 0) return
+
+    // Sin notas no se puede puntuar, pero un cifrado efectivo marca la transición siguiente.
+    if (melodia.length === 0) {
+      if (cifradoEfectivo) gradoPrevio = gradoDeSimbolo(cifradoEfectivo, candidatos)
+      return
+    }
 
     const pesosGrado = pesosDeGrado(tonalidad)
     const pesoTotal = pesoTotalCompas(compas, melodia, evidenciaIzquierda)
@@ -367,7 +379,7 @@ export function armonizarMelodia(
     const mejores = puntuados.slice(0, opcionesCompletas.maxCandidatos)
     if (mejores.length === 0) return
 
-    gradoPrevio = mejores[0].candidato.grado
+    const elegido = cifradoEfectivo ?? mejores[0].candidato.symbol
     propuestas.push({
       indice,
       numeroCompas: compas.number,
@@ -375,21 +387,29 @@ export function armonizarMelodia(
         symbol: candidato.symbol,
         puntuacion: Math.round(puntuacion * FACTOR_REDONDEO_PUNTUACION) / FACTOR_REDONDEO_PUNTUACION,
       })),
-      elegido: mejores[0].candidato.symbol,
+      elegido,
+      existente: cifradoExistente !== null,
     })
+
+    // El compás siguiente encadena con el cifrado efectivo, no con el automático.
+    gradoPrevio = cifradoEfectivo
+      ? gradoDeSimbolo(cifradoEfectivo, candidatos)
+      : mejores[0].candidato.grado
   })
 
   return propuestas
 }
 
 /**
- * Aplica las propuestas del armonizador a una copia de la partitura (RF-06.3):
- * añade un `<harmony>` sugerido en el inicio de cada compás sin cifrado,
- * respetando los cifrados originales y las selecciones manuales del usuario.
+ * Aplica las propuestas del armonizador a una copia de la partitura (RF-06.3).
+ * Cada selección manual sustituye el cifrado del compás por ese único acorde al
+ * inicio (también si el compás ya traía cifrado); sin selección manual, los
+ * compases con cifrado original se dejan intactos y los demás reciben el acorde
+ * sugerido con `isSuggested: true`.
  * @param score Partitura de origen.
  * @param propuestas Propuestas devueltas por `armonizarMelodia`.
  * @param seleccion Símbolos elegidos manualmente por índice de compás.
- * @returns Copia de la partitura con los acordes sugeridos.
+ * @returns Copia de la partitura con los acordes resultantes.
  */
 export function aplicarPropuestaArmonica(
   score: ScoreModel,
@@ -399,14 +419,27 @@ export function aplicarPropuestaArmonica(
   const copia = clonarPartitura(score)
   const propuestasPorIndice = new Map(propuestas.map((propuesta) => [propuesta.indice, propuesta]))
   copia.measures = copia.measures.map((compas, indice) => {
+    const manual = normalizarSimboloAcorde(seleccion[indice] ?? '')
+    if (manual) {
+      const yaTeniaCifrado = (compas.chords?.length ?? 0) > 0
+      return {
+        ...compas,
+        chords: [
+          {
+            symbol: manual,
+            startBeat: 0,
+            ...(yaTeniaCifrado ? {} : { isSuggested: true }),
+          },
+        ],
+      }
+    }
     if ((compas.chords?.length ?? 0) > 0) return compas
     const propuesta = propuestasPorIndice.get(indice)
-    if (!propuesta) return compas
-    const symbol = seleccion[indice] ?? propuesta.elegido
-    if (!symbol) return compas
+    const sugerido = normalizarSimboloAcorde(propuesta?.elegido ?? '')
+    if (!sugerido) return compas
     return {
       ...compas,
-      chords: [{ symbol, startBeat: 0, isSuggested: true }],
+      chords: [{ symbol: sugerido, startBeat: 0, isSuggested: true }],
     }
   })
   return copia

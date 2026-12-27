@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { DiagnosticoDificultad } from '../analisis/diagnostico'
 import { MAXIMO_INCIDENCIAS_MARGEN } from '../modelo/constantes'
 import type { ScoreModel } from '../modelo/tipos'
@@ -9,6 +10,8 @@ interface PropsNotasMargen {
   validacion: ResultadoValidacionMetrica | null
   diagnosticoOriginal: DiagnosticoDificultad | null
   diagnosticoSimplificado: DiagnosticoDificultad | null
+  /** Contenido fijo que se muestra encima de las notas, como el inspector de cifrado. */
+  children?: ReactNode
 }
 
 interface NotaMargen {
@@ -20,8 +23,9 @@ interface NotaMargen {
 /**
  * Columna editorial de notas al margen con la lectura real del MusicXML cargado:
  * estado métrico, estructura de voces y cifrado, más el detalle de incidencias,
- * el diagnóstico antes/después y la integridad métrica.
- * @param props Partitura, validación y diagnósticos de ambas vistas.
+ * el diagnóstico antes/después y la integridad métrica. Admite contenido fijo
+ * encima de las notas (el inspector de cifrado), que no se desplaza con ellas.
+ * @param props Partitura, validación, diagnósticos de ambas vistas y contenido fijo opcional.
  * @returns Columna `<aside>` de notas y datos.
  */
 export function NotasMargen({
@@ -29,6 +33,7 @@ export function NotasMargen({
   validacion,
   diagnosticoOriginal,
   diagnosticoSimplificado,
+  children,
 }: PropsNotasMargen) {
   const notas: NotaMargen[] = []
 
@@ -93,23 +98,32 @@ export function NotasMargen({
   }
 
   return (
-    <aside className="margen" aria-label="Notas al margen">
-      <h2>Notas al margen</h2>
-      {notas.map((nota, indice) => (
-        <div key={`${nota.titulo}-${indice}`} className={`nota${nota.cambio ? ' cambio' : ''}`}>
-          <b>{indice + 1}</b>
-          <span>
-            <strong>{nota.titulo}.</strong> {nota.texto}
-          </span>
+    <aside
+      className="margen"
+      aria-label={children ? 'Cifrado y notas al margen' : 'Notas al margen'}
+    >
+      {children}
+      <div className="margen-contenido">
+        <h2>Notas al margen</h2>
+        {notas.map((nota, indice) => (
+          <div
+            key={`${nota.titulo}-${indice}`}
+            className={`nota${nota.cambio ? ' cambio' : ''}`}
+          >
+            <b>{indice + 1}</b>
+            <span>
+              <strong>{nota.titulo}.</strong> {nota.texto}
+            </span>
+          </div>
+        ))}
+        <DiagnosticoMargen
+          diagnosticoOriginal={diagnosticoOriginal}
+          diagnosticoSimplificado={diagnosticoSimplificado}
+          validacion={validacion}
+        />
+        <div className="leyenda">
+          El MusicXML re-serializado conserva compases, voces, armaduras, acordes y ligaduras.
         </div>
-      ))}
-      <DiagnosticoMargen
-        diagnosticoOriginal={diagnosticoOriginal}
-        diagnosticoSimplificado={diagnosticoSimplificado}
-        validacion={validacion}
-      />
-      <div className="leyenda">
-        El MusicXML re-serializado conserva compases, voces, armaduras, acordes y ligaduras.
       </div>
     </aside>
   )

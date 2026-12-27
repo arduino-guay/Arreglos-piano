@@ -10,6 +10,8 @@ const ALFA_CURSOR = 0.24
 interface PropsVisorPartitura {
   /** MusicXML que se desea renderizar con OSMD. */
   xml: string
+  /** Identificador de carga del archivo; al cambiar se reinicia el desplazamiento al inicio. */
+  versionPartitura: number
   /** Indica si la partitura se está reproduciendo para mostrar y mover el cursor. */
   reproduciendo: boolean
   /** Devuelve la posición actual de reproducción en negras. */
@@ -55,6 +57,7 @@ function obtenerCompasPulsado(
  */
 export function VisorPartitura({
   xml,
+  versionPartitura,
   reproduciendo,
   obtenerPosicionBeats,
   colorearNotas,
@@ -68,6 +71,8 @@ export function VisorPartitura({
   // XML que la instancia actual de OSMD ya tiene cargado; evita aplicar opciones antes de `load()`.
   const xmlCargadoRef = useRef<string | null>(null)
   const colorearNotasRef = useRef(colorearNotas)
+  const desplazamientoRef = useRef(0)
+  const versionAnteriorRef = useRef<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [listo, setListo] = useState(false)
 
@@ -80,6 +85,12 @@ export function VisorPartitura({
     if (!contenedor || !xml) return
     setError(null)
     setListo(false)
+
+    // Si se regenera el XML de la misma partitura (por ejemplo al cambiar un acorde)
+    // se conserva la posición de lectura; con un archivo nuevo se vuelve al inicio.
+    const lienzo = contenedor.parentElement
+    const mismaVersion = versionAnteriorRef.current === versionPartitura
+    versionAnteriorRef.current = versionPartitura
 
     const osmd = new OpenSheetMusicDisplay(contenedor, {
       autoResize: true,
@@ -109,6 +120,7 @@ export function VisorPartitura({
           colorearNotasRef.current ? OPCIONES_COLOREADO_NOTAS : OPCIONES_SIN_COLOREADO,
         )
         osmd.render()
+        if (lienzo) lienzo.scrollTop = mismaVersion ? desplazamientoRef.current : 0
         coloreadoAplicadoRef.current = colorearNotasRef.current
         // Precalcula los pulsos de cada paso con una copia del iterador para no mover el cursor visible.
         osmd.cursor.reset()
@@ -129,9 +141,11 @@ export function VisorPartitura({
       pasosCursorRef.current = []
       coloreadoAplicadoRef.current = null
       xmlCargadoRef.current = null
+      // Se anota antes de destruir OSMD porque vaciar el contenedor colapsa el scroll a cero.
+      if (lienzo) desplazamientoRef.current = lienzo.scrollTop
       osmd.destroy()
     }
-  }, [xml])
+  }, [xml, versionPartitura])
 
   useEffect(() => {
     // `listo` puede seguir en true con el XML anterior en el primer render tras cambiarlo;

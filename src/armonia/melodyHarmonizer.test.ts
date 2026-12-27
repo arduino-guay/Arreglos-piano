@@ -129,7 +129,8 @@ describe('melodyHarmonizer', () => {
     score.measures[1].chords = [{ symbol: 'Am', startBeat: 0 }]
     const propuestas = armonizarMelodia(score)
 
-    expect(propuestas.map((p) => p.indice)).toEqual([0, 2])
+    expect(propuestas.map((p) => p.indice)).toEqual([0, 1, 2])
+    expect(propuestas[1]).toMatchObject({ elegido: 'Am', existente: true })
 
     const aplicada = aplicarPropuestaArmonica(score, propuestas, { 0: 'Am' })
     expect(aplicada.measures[0].chords).toEqual([
@@ -139,6 +140,55 @@ describe('melodyHarmonizer', () => {
     expect(aplicada.measures[2].chords?.[0].symbol).toBe('F')
     expect(aplicada.measures[2].chords?.[0].isSuggested).toBe(true)
     expect(score.measures[0].chords).toBeUndefined()
+  })
+
+  it('permite sustituir el cifrado original de un compás y normaliza el símbolo', () => {
+    const score = partitura(
+      compas(
+        [
+          nota({ id: 'c', midi: 72, pitchName: 'C5', startBeat: 0, durationBeats: 1 }),
+          nota({ id: 'g', midi: 79, pitchName: 'G5', startBeat: 1, durationBeats: 1 }),
+        ],
+        { number: 1 },
+      ),
+    )
+    score.measures[0].chords = [{ symbol: 'C', startBeat: 0 }]
+    const propuestas = armonizarMelodia(score)
+
+    const sustituida = aplicarPropuestaArmonica(score, propuestas, { 0: 'g7' })
+    expect(sustituida.measures[0].chords).toEqual([{ symbol: 'G7', startBeat: 0 }])
+
+    const ignorada = aplicarPropuestaArmonica(score, propuestas, { 0: 'H' })
+    expect(ignorada.measures[0].chords).toEqual([{ symbol: 'C', startBeat: 0 }])
+  })
+
+  it('el cifrado elegido a mano encadena las propuestas del compás siguiente', () => {
+    const score = partitura(
+      compas(
+        [
+          nota({ id: 'g', midi: 67, pitchName: 'G4', startBeat: 0, durationBeats: 1 }),
+          nota({ id: 'b', midi: 71, pitchName: 'B4', startBeat: 1, durationBeats: 1 }),
+          nota({ id: 'd', midi: 74, pitchName: 'D5', startBeat: 2, durationBeats: 2 }),
+        ],
+        { number: 1 },
+      ),
+      compas(
+        [
+          nota({ id: 'c', midi: 72, pitchName: 'C5', startBeat: 0, durationBeats: 1 }),
+          nota({ id: 'e', midi: 76, pitchName: 'E5', startBeat: 1, durationBeats: 1 }),
+          nota({ id: 'g2', midi: 79, pitchName: 'G5', startBeat: 2, durationBeats: 2 }),
+        ],
+        { number: 2 },
+      ),
+    )
+    const automaticas = armonizarMelodia(score)
+    const conSeleccion = armonizarMelodia(score, { seleccion: { 0: 'C' } })
+    const puntuacionC = (propuestas: typeof automaticas) =>
+      propuestas[1].candidatos.find((candidato) => candidato.symbol === 'C')?.puntuacion ?? 0
+
+    expect(automaticas[0].elegido).toBe('G')
+    expect(conSeleccion[0].elegido).toBe('C')
+    expect(puntuacionC(conSeleccion)).toBeLessThan(puntuacionC(automaticas))
   })
 
   it('genera una mano izquierda métricamente válida reutilizando chordToAccompaniment', () => {

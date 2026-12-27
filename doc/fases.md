@@ -27,7 +27,7 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 - [x] Implementar regla pura `reduceChordDensity` (reducción de acordes densos).
 - [x] Implementar regla pura `constrainHandRange` (reducción de aperturas y saltos).
 - [x] Implementar estabilización rítmica respetando la suma exacta de cada compás.
-- [x] Configurar los 4 perfiles preestablecidos: *Principiante Inicial*, *Principiante*, *Intermedio Inicial* y *Original*.
+- [x] Configurar los 3 perfiles preestablecidos: *Principiante*, *Intermedio Inicial* y *Original*.
 - [x] Mostrar comparativa de métricas de diagnóstico (antes vs. después).
 - [x] **Entregable Sprint 2:** Nivelador funcional en tiempo real para partituras MusicXML de dos manos.
 
@@ -45,6 +45,7 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 - [x] Añadir heurísticas de peso en tiempos fuertes y transiciones naturales (`V → I`, `IV → V`, `ii → V`).
 - [x] Devolver top 2–3 candidatos de acorde por compás.
 - [x] Crear UI de revisión/edición de cifrado sobre el pentagrama y selector de patrón de acompañamiento.
+- [x] Inspector de cifrado por compás marcado: alternativas propuestas con puntuación, cifrado libre validado y deshacer/restablecer.
 - [x] **Entregable Sprint 3:** Sustitución/generación de mano izquierda desde acordes existentes y armonización automática de melodías.
 
 ### Sprint 4: Práctica, Retoque Manual, Exportación y Soporte ABC

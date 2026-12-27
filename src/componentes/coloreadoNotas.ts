@@ -7,9 +7,9 @@ import { ColoringModes } from 'opensheetmusicdisplay'
  * suficiente para distinguir las cabezas de nota.
  */
 export const COLOR_DO = '#8B5A2B'
-export const COLOR_RE = '#dd4d3d'
-export const COLOR_MI = '#D35400'
-export const COLOR_FA = '#f7c82d'
+export const COLOR_RE = '#e03825'
+export const COLOR_MI = '#ffb005'
+export const COLOR_FA = '#eeeb29'
 export const COLOR_SOL = '#2E7D32'
 export const COLOR_LA = '#1F5FA8'
 export const COLOR_SI = '#6C3483'

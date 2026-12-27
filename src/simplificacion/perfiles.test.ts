@@ -6,9 +6,8 @@ import { validarIntegridadMetrica } from '../validacion/validadorMetrico'
 import { aplicarPerfil, obtenerPerfilDificultad, PERFILES_DIFICULTAD } from './perfiles'
 
 describe('perfiles de dificultad', () => {
-  it('define los cuatro perfiles preestablecidos de RF-03', () => {
+  it('define los tres perfiles preestablecidos de RF-03', () => {
     expect(PERFILES_DIFICULTAD.map((perfil) => perfil.nombre)).toEqual([
-      'Principiante Inicial',
       'Principiante',
       'Intermedio Inicial',
       'Original',
@@ -30,23 +29,20 @@ describe('perfiles de dificultad', () => {
     }
   })
 
-  it('Principiante Inicial reduce notas, densidad y adornos del ejemplo', () => {
+  it('Principiante quita adornos y reduce la apertura del ejemplo', () => {
     const original = parsearMusicXml(ejemploPianoXml)
-    const perfil = obtenerPerfilDificultad('principiante_inicial')
+    const perfil = obtenerPerfilDificultad('principiante')
     const resultado = aplicarPerfil(original, perfil)
     const antes = diagnosticarDificultad(original)
     const despues = diagnosticarDificultad(resultado)
 
-    expect(despues.notas).toBeLessThan(antes.notas)
     expect(despues.adornos).toBe(0)
-    expect(despues.densidadArmonicaMaxima).toBeLessThan(antes.densidadArmonicaMaxima)
-    expect(despues.aperturaMaximaSemitonos).toBeLessThanOrEqual(antes.aperturaMaximaSemitonos)
+    expect(despues.aperturaMaximaSemitonos).toBeLessThan(antes.aperturaMaximaSemitonos)
     const izquierda = resultado.measures[0].events.filter((evento) => evento.hand === 'left')
-    expect(izquierda).toHaveLength(1)
-    expect(izquierda[0]).toMatchObject({ midi: 48, durationBeats: 4 })
+    expect(izquierda).toHaveLength(2)
   })
 
-  it('activar las cinco reglas sobre Original equivale a Principiante Inicial', () => {
+  it('activar las cinco reglas sobre Original usa las opciones de Principiante', () => {
     const original = parsearMusicXml(ejemploPianoXml)
     const manual = aplicarPerfil(original, obtenerPerfilDificultad('original'), {
       removeOrnaments: true,
@@ -55,7 +51,7 @@ describe('perfiles de dificultad', () => {
       constrainHandRange: true,
       estabilizarRitmo: true,
     })
-    const perfil = aplicarPerfil(original, obtenerPerfilDificultad('principiante_inicial'))
+    const perfil = aplicarPerfil(original, obtenerPerfilDificultad('principiante'))
     expect(manual).toEqual(perfil)
   })
 
@@ -69,7 +65,7 @@ describe('perfiles de dificultad', () => {
 
   it('las reglas solo afectan a las manos seleccionadas', () => {
     const original = parsearMusicXml(ejemploPianoXml)
-    const perfil = obtenerPerfilDificultad('principiante_inicial')
+    const perfil = obtenerPerfilDificultad('principiante')
     const eventosMano = (score: typeof original, mano: 'left' | 'right') =>
       score.measures.map((compas) =>
         compas.events
@@ -79,7 +75,6 @@ describe('perfiles de dificultad', () => {
 
     const soloIzquierda = aplicarPerfil(original, perfil, {}, { right: false, left: true })
     expect(eventosMano(soloIzquierda, 'right')).toEqual(eventosMano(original, 'right'))
-    expect(soloIzquierda.measures[0].events.filter((evento) => evento.hand === 'left')).toHaveLength(1)
     expect(validarIntegridadMetrica(soloIzquierda).esValido).toBe(true)
 
     const soloDerecha = aplicarPerfil(original, perfil, {}, { right: true, left: false })

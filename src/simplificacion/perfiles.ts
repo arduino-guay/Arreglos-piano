@@ -7,48 +7,31 @@ import { reduceChordDensity, type OpcionesDensidadAcordes } from './reduceChordD
 import { removeOrnaments } from './removeOrnaments'
 import { clonarPartitura } from './utilidades'
 
-const MAX_NOTAS_MANO_DERECHA_NIVEL_1 = 1
-const MAX_NOTAS_MANO_IZQUIERDA_NIVEL_1 = 1
-const MAX_NOTAS_MANO_DERECHA_NIVEL_2 = 2
-const MAX_NOTAS_MANO_IZQUIERDA_NIVEL_2 = 2
-const MAX_NOTAS_MANO_DERECHA_NIVEL_3 = 3
-const MAX_NOTAS_MANO_IZQUIERDA_NIVEL_3 = 3
+const MAX_NOTAS_MANO_DERECHA_PRINCIPIANTE = 2
+const MAX_NOTAS_MANO_IZQUIERDA_PRINCIPIANTE = 2
+const MAX_NOTAS_MANO_DERECHA_INTERMEDIO = 3
+const MAX_NOTAS_MANO_IZQUIERDA_INTERMEDIO = 3
 
-const EXTENSION_MAXIMA_NIVEL_1 = 12
-const EXTENSION_MAXIMA_NIVEL_2 = 12
-const EXTENSION_MAXIMA_NIVEL_3 = 12
-const SALTO_MAXIMO_NIVEL_1 = 12
-const SALTO_MAXIMO_NIVEL_2 = 12
-const SALTO_MAXIMO_NIVEL_3 = 12
+const EXTENSION_MAXIMA_SEMITONOS = 12
+const SALTO_MAXIMO_SEMITONOS = 12
 
-/** Tesitura cómoda de la mano izquierda en Nivel 1: Do2–Sol3. */
-const AMBITO_IZQUIERDO_INICIAL: readonly [number, number] = [36, 55]
-/** Tesitura de la mano izquierda en niveles 2 y 3: Do2–Do4. */
-const AMBITO_IZQUIERDO_INTERMEDIO: readonly [number, number] = [36, 60]
+/** Tesitura cómoda de la mano izquierda en los perfiles simplificados: Do2–Do4. */
+const AMBITO_IZQUIERDO_SIMPLIFICADO: readonly [number, number] = [36, 60]
 
 const DURACION_MAXIMA_ARPEGIO = 2
 const DURACION_MAXIMA_SECUENCIA_ARPEGIO = 4
-const MINIMO_NOTAS_NIVEL_1 = 2
 const MINIMO_NOTAS_ARPEGIO = 3
-const CANTIDAD_NOTAS_ACORDE_NIVEL_1 = 1
-const CANTIDAD_NOTAS_ACORDE_NIVEL_2 = 2
+const CANTIDAD_NOTAS_ACORDE_PRINCIPIANTE = 2
 
-const SUBDIVISION_NIVEL_1 = 1
-const DURACION_MINIMA_NIVEL_1 = 1
-const SUBDIVISION_NIVEL_2 = 0.5
-const DURACION_MINIMA_NIVEL_2 = 0.5
-const SUBDIVISION_NIVEL_3 = 0.25
-const DURACION_MINIMA_NIVEL_3 = 0.25
+const SUBDIVISION_PRINCIPIANTE = 0.5
+const DURACION_MINIMA_PRINCIPIANTE = 0.5
+const SUBDIVISION_INTERMEDIO = 0.25
+const DURACION_MINIMA_INTERMEDIO = 0.25
 
-const FIGURAS_NIVEL_1: readonly number[] = [1, 2, 4]
-const FIGURAS_NIVEL_2: readonly number[] = [0.5, 1, 2, 4]
+const FIGURAS_PRINCIPIANTE: readonly number[] = [0.5, 1, 2, 4]
 
-/** Identificador de los cuatro perfiles de dificultad de RF-03. */
-export type IdPerfilDificultad =
-  | 'principiante_inicial'
-  | 'principiante'
-  | 'intermedio_inicial'
-  | 'original'
+/** Identificador de los tres perfiles de dificultad de RF-03. */
+export type IdPerfilDificultad = 'principiante' | 'intermedio_inicial' | 'original'
 
 /** Reglas activables individualmente sobre un perfil. */
 export interface ReglasActivas {
@@ -84,71 +67,49 @@ export interface PerfilDificultad {
 
 /**
  * Construye las opciones de ergonomía comunes a los perfiles simplificados.
- * @param ambitoIzquierdo Tesitura de la mano izquierda.
  * @returns Opciones de extensión y saltos.
  */
-function opcionesExtension(
-  ambitoIzquierdo: readonly [number, number],
-): OpcionesExtensionMano {
+function opcionesExtension(): OpcionesExtensionMano {
   return {
-    extensionMaximaManoDerechaSemitonos: EXTENSION_MAXIMA_NIVEL_2,
-    extensionMaximaManoIzquierdaSemitonos: EXTENSION_MAXIMA_NIVEL_2,
-    saltoMaximoManoDerechaSemitonos: SALTO_MAXIMO_NIVEL_2,
-    saltoMaximoManoIzquierdaSemitonos: SALTO_MAXIMO_NIVEL_2,
-    ambitoManoIzquierda: ambitoIzquierdo,
+    extensionMaximaManoDerechaSemitonos: EXTENSION_MAXIMA_SEMITONOS,
+    extensionMaximaManoIzquierdaSemitonos: EXTENSION_MAXIMA_SEMITONOS,
+    saltoMaximoManoDerechaSemitonos: SALTO_MAXIMO_SEMITONOS,
+    saltoMaximoManoIzquierdaSemitonos: SALTO_MAXIMO_SEMITONOS,
+    ambitoManoIzquierda: AMBITO_IZQUIERDO_SIMPLIFICADO,
     respetarMelodia: true,
   }
 }
 
 /**
- * Parámetros base de simplificación. Los usa el perfil «Principiante Inicial»
- * y también el perfil «Original» cuando se activan reglas manualmente, para que
- * marcar las cinco casillas reproduzca exactamente el nivel inicial.
+ * Parámetros base de simplificación. Los usa el perfil «Principiante» y también
+ * el perfil «Original» cuando se activan reglas manualmente, para que marcar las
+ * cinco casillas reproduzca el resultado del perfil simplificado más suave.
  */
-const OPCIONES_PRINCIPIANTE_INICIAL: PerfilDificultad['opciones'] = {
+const OPCIONES_PRINCIPIANTE: PerfilDificultad['opciones'] = {
   colapsoArpegios: {
-    modo: 'fundamental',
+    modo: 'acorde',
     maxDuracionNotaBeats: DURACION_MAXIMA_ARPEGIO,
-    minimoNotas: MINIMO_NOTAS_NIVEL_1,
-    cantidadNotasAcorde: CANTIDAD_NOTAS_ACORDE_NIVEL_1,
+    minimoNotas: MINIMO_NOTAS_ARPEGIO,
+    cantidadNotasAcorde: CANTIDAD_NOTAS_ACORDE_PRINCIPIANTE,
     duracionMaximaSecuenciaBeats: DURACION_MAXIMA_SECUENCIA_ARPEGIO,
     respetarMelodia: true,
   },
   densidad: {
-    maxNotasManoDerecha: MAX_NOTAS_MANO_DERECHA_NIVEL_1,
-    maxNotasManoIzquierda: MAX_NOTAS_MANO_IZQUIERDA_NIVEL_1,
+    maxNotasManoDerecha: MAX_NOTAS_MANO_DERECHA_PRINCIPIANTE,
+    maxNotasManoIzquierda: MAX_NOTAS_MANO_IZQUIERDA_PRINCIPIANTE,
   },
-  extension: {
-    ...opcionesExtension(AMBITO_IZQUIERDO_INICIAL),
-    extensionMaximaManoDerechaSemitonos: EXTENSION_MAXIMA_NIVEL_1,
-    extensionMaximaManoIzquierdaSemitonos: EXTENSION_MAXIMA_NIVEL_1,
-    saltoMaximoManoDerechaSemitonos: SALTO_MAXIMO_NIVEL_1,
-    saltoMaximoManoIzquierdaSemitonos: SALTO_MAXIMO_NIVEL_1,
-  },
+  extension: opcionesExtension(),
   ritmo: {
-    subdivisionBeats: SUBDIVISION_NIVEL_1,
-    duracionMinimaBeats: DURACION_MINIMA_NIVEL_1,
-    duracionesPermitidas: FIGURAS_NIVEL_1,
+    subdivisionBeats: SUBDIVISION_PRINCIPIANTE,
+    duracionMinimaBeats: DURACION_MINIMA_PRINCIPIANTE,
+    duracionesPermitidas: FIGURAS_PRINCIPIANTE,
     absorberNotasBreves: true,
     respetarMelodia: true,
   },
 }
 
-/** Los cuatro perfiles preestablecidos de RF-03. */
+/** Los tres perfiles preestablecidos de RF-03. */
 export const PERFILES_DIFICULTAD: readonly PerfilDificultad[] = [
-  {
-    id: 'principiante_inicial',
-    nombre: 'Principiante Inicial',
-    descripcion: 'Melodía sola en la derecha y bajo reducido en la izquierda (Do2–Sol3).',
-    reglas: {
-      removeOrnaments: true,
-      collapseArpeggios: true,
-      reduceChordDensity: true,
-      constrainHandRange: true,
-      estabilizarRitmo: true,
-    },
-    opciones: OPCIONES_PRINCIPIANTE_INICIAL,
-  },
   {
     id: 'principiante',
     nombre: 'Principiante',
@@ -160,28 +121,7 @@ export const PERFILES_DIFICULTAD: readonly PerfilDificultad[] = [
       constrainHandRange: true,
       estabilizarRitmo: true,
     },
-    opciones: {
-      colapsoArpegios: {
-        modo: 'acorde',
-        maxDuracionNotaBeats: DURACION_MAXIMA_ARPEGIO,
-        minimoNotas: MINIMO_NOTAS_ARPEGIO,
-        cantidadNotasAcorde: CANTIDAD_NOTAS_ACORDE_NIVEL_2,
-        duracionMaximaSecuenciaBeats: DURACION_MAXIMA_SECUENCIA_ARPEGIO,
-        respetarMelodia: true,
-      },
-      densidad: {
-        maxNotasManoDerecha: MAX_NOTAS_MANO_DERECHA_NIVEL_2,
-        maxNotasManoIzquierda: MAX_NOTAS_MANO_IZQUIERDA_NIVEL_2,
-      },
-      extension: opcionesExtension(AMBITO_IZQUIERDO_INTERMEDIO),
-      ritmo: {
-        subdivisionBeats: SUBDIVISION_NIVEL_2,
-        duracionMinimaBeats: DURACION_MINIMA_NIVEL_2,
-        duracionesPermitidas: FIGURAS_NIVEL_2,
-        absorberNotasBreves: true,
-        respetarMelodia: true,
-      },
-    },
+    opciones: OPCIONES_PRINCIPIANTE,
   },
   {
     id: 'intermedio_inicial',
@@ -200,23 +140,17 @@ export const PERFILES_DIFICULTAD: readonly PerfilDificultad[] = [
         modo: 'acorde',
         maxDuracionNotaBeats: DURACION_MAXIMA_ARPEGIO,
         minimoNotas: MINIMO_NOTAS_ARPEGIO,
-        cantidadNotasAcorde: CANTIDAD_NOTAS_ACORDE_NIVEL_2,
+        cantidadNotasAcorde: CANTIDAD_NOTAS_ACORDE_PRINCIPIANTE,
         duracionMaximaSecuenciaBeats: DURACION_MAXIMA_SECUENCIA_ARPEGIO,
       },
       densidad: {
-        maxNotasManoDerecha: MAX_NOTAS_MANO_DERECHA_NIVEL_3,
-        maxNotasManoIzquierda: MAX_NOTAS_MANO_IZQUIERDA_NIVEL_3,
+        maxNotasManoDerecha: MAX_NOTAS_MANO_DERECHA_INTERMEDIO,
+        maxNotasManoIzquierda: MAX_NOTAS_MANO_IZQUIERDA_INTERMEDIO,
       },
-      extension: {
-        ...opcionesExtension(AMBITO_IZQUIERDO_INTERMEDIO),
-        extensionMaximaManoDerechaSemitonos: EXTENSION_MAXIMA_NIVEL_3,
-        extensionMaximaManoIzquierdaSemitonos: EXTENSION_MAXIMA_NIVEL_3,
-        saltoMaximoManoDerechaSemitonos: SALTO_MAXIMO_NIVEL_3,
-        saltoMaximoManoIzquierdaSemitonos: SALTO_MAXIMO_NIVEL_3,
-      },
+      extension: opcionesExtension(),
       ritmo: {
-        subdivisionBeats: SUBDIVISION_NIVEL_3,
-        duracionMinimaBeats: DURACION_MINIMA_NIVEL_3,
+        subdivisionBeats: SUBDIVISION_INTERMEDIO,
+        duracionMinimaBeats: DURACION_MINIMA_INTERMEDIO,
         absorberNotasBreves: false,
         respetarMelodia: true,
       },
@@ -233,7 +167,7 @@ export const PERFILES_DIFICULTAD: readonly PerfilDificultad[] = [
       constrainHandRange: false,
       estabilizarRitmo: false,
     },
-    opciones: OPCIONES_PRINCIPIANTE_INICIAL,
+    opciones: OPCIONES_PRINCIPIANTE,
   },
 ]
 

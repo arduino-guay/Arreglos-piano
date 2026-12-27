@@ -3,6 +3,7 @@ import {
   detectarAcorde,
   distanciaSemitonos,
   nombreNotaDesdeMidi,
+  normalizarSimboloAcorde,
   obtenerAcordeTonal,
   obtenerAcordesDiatonicos,
   obtenerAlteracionesTonalidad,
@@ -39,5 +40,12 @@ describe('analisisTonal', () => {
     expect(nombreNotaDesdeMidi(70, 'Bb')).toBe('Bb4')
     expect(transponerNota('C4', 'P5')).toBe('G4')
     expect(distanciaSemitonos('C4', 'G4')).toBe(7)
+  })
+
+  it('normaliza cifrados escritos a mano y rechaza los no reconocidos', () => {
+    expect(normalizarSimboloAcorde(' am ')).toBe('Am')
+    expect(normalizarSimboloAcorde('G7')).toBe('G7')
+    expect(normalizarSimboloAcorde('H')).toBeNull()
+    expect(normalizarSimboloAcorde('   ')).toBeNull()
   })
 })

@@ -133,6 +133,10 @@ export const SUFIJO_A_TIPO_ACORDE: Record<string, string> = Object.fromEntries(
 export const PORCENTAJE_COMPLETO = 100
 export const DIGITOS_SEGUNDOS = 2
 export const MAXIMO_INCIDENCIAS_MARGEN = 6
+/** Decimales mostrados en la puntuación de cada candidato de cifrado. */
+export const DECIMALES_PUNTUACION_CANDIDATO = 1
+/** Máximo de cambios de cifrado que conserva el historial de deshacer. */
+export const MAXIMO_PASOS_HISTORIAL_CIFRADO = 50
 export const CANTIDAD_PENTAGRAMAS_PIANO = 2
 export const LINEA_CLEF_SOL = 2
 export const LINEA_CLEF_FA = 4

@@ -27,8 +27,8 @@ intactas. Como cada regla opera por mano, el pipeline se ejecuta completo y al
 final se restauran los eventos originales de la mano excluida.
 
 El perfil **Original** tiene todas las reglas desactivadas; si se activan reglas
-manualmente sobre él, usan los parámetros base de **Principiante Inicial**, de modo
-que marcar las cinco casillas equivale a elegir ese perfil. Sobre cualquier otro
+manualmente sobre él, usan los parámetros base de **Principiante**, de modo que
+marcar las cinco casillas equivale a elegir ese perfil. Sobre cualquier otro
 perfil, los interruptores conservan los parámetros propios de ese perfil (por
 ejemplo, *Principiante* mantiene su límite de 2 notas por mano y su rejilla de
 corcheas).
@@ -95,39 +95,39 @@ Los adornos presentes se conservan intactos fuera de la cuantización.
 
 ## Perfiles preestablecidos
 
-| Regla | Principiante Inicial | Principiante | Intermedio Inicial | Original |
-| --- | :---: | :---: | :---: | :---: |
-| Quitar adornos | ✔ | ✔ | ✔ | — |
-| Colapsar arpegios | ✔ | ✔ | — | — |
-| Reducir densidad | ✔ | ✔ | ✔ | — |
-| Limitar extensión y saltos | ✔ | ✔ | ✔ | — |
-| Estabilizar ritmo | ✔ | ✔ | ✔ | — |
+| Regla | Principiante | Intermedio Inicial | Original |
+| --- | :---: | :---: | :---: |
+| Quitar adornos | ✔ | ✔ | — |
+| Colapsar arpegios | ✔ | — | — |
+| Reducir densidad | ✔ | ✔ | — |
+| Limitar extensión y saltos | ✔ | ✔ | — |
+| Estabilizar ritmo | ✔ | ✔ | — |
 
 ### Parámetros por perfil
 
-| Parámetro | Principiante Inicial | Principiante | Intermedio Inicial | Original (reglas manuales) |
-| --- | --- | --- | --- | --- |
-| Modo de colapso | fundamental | acorde | acorde | fundamental |
-| Duración máx. por nota del arpegio | 2 negras | 2 negras | 2 negras | 2 negras |
-| Mínimo de notas del arpegio | 2 | 3 | 3 | 2 |
-| Notas del acorde en bloque | 1 | 2 | 2 | 1 |
-| Duración máx. de la secuencia de arpegio | 4 negras | 4 negras | 4 negras | 4 negras |
-| Máx. notas simultáneas mano derecha | 1 | 2 | 3 | 1 |
-| Máx. notas simultáneas mano izquierda | 1 | 2 | 3 | 1 |
-| Apertura máx. por mano | 12 st (octava) | 12 st | 12 st | 12 st |
-| Salto máx. por mano | 12 st | 12 st | 12 st | 12 st |
-| Tesitura mano derecha | Sin límite | Sin límite | Sin límite | Sin límite |
-| Tesitura mano izquierda | Do2–Sol3 (36–55) | Do2–Do4 (36–60) | Do2–Do4 (36–60) | Do2–Sol3 (36–55) |
-| Rejilla rítmica | 1 negra | 0.5 negras | 0.25 negras | 1 negra |
-| Duración mínima | 1 negra | 0.5 negras | 0.25 negras | 1 negra |
-| Figuras permitidas | 1, 2, 4 negras | 0.5, 1, 2, 4 negras | Ninguna (se conserva la cuantizada) | 1, 2, 4 negras |
-| Absorber notas breves | Sí | Sí | No | Sí |
-| Respetar melodía | Sí | Sí | Sí | Sí |
+| Parámetro | Principiante | Intermedio Inicial | Original (reglas manuales) |
+| --- | --- | --- | --- |
+| Modo de colapso | acorde | acorde | acorde |
+| Duración máx. por nota del arpegio | 2 negras | 2 negras | 2 negras |
+| Mínimo de notas del arpegio | 3 | 3 | 3 |
+| Notas del acorde en bloque | 2 | 2 | 2 |
+| Duración máx. de la secuencia de arpegio | 4 negras | 4 negras | 4 negras |
+| Máx. notas simultáneas mano derecha | 2 | 3 | 2 |
+| Máx. notas simultáneas mano izquierda | 2 | 3 | 2 |
+| Apertura máx. por mano | 12 st (octava) | 12 st | 12 st |
+| Salto máx. por mano | 12 st | 12 st | 12 st |
+| Tesitura mano derecha | Sin límite | Sin límite | Sin límite |
+| Tesitura mano izquierda | Do2–Do4 (36–60) | Do2–Do4 (36–60) | Do2–Do4 (36–60) |
+| Rejilla rítmica | 0.5 negras | 0.25 negras | 0.5 negras |
+| Duración mínima | 0.5 negras | 0.25 negras | 0.5 negras |
+| Figuras permitidas | 0.5, 1, 2, 4 negras | Ninguna (se conserva la cuantizada) | 0.5, 1, 2, 4 negras |
+| Absorber notas breves | Sí | No | Sí |
+| Respetar melodía | Sí | Sí | Sí |
 
 La columna **Original (reglas manuales)** muestra los parámetros que se aplican si
 se activa manualmente alguna regla con el perfil Original seleccionado: son los
-mismos de **Principiante Inicial**, de modo que activar las cinco casillas produce
-el mismo resultado que elegir ese perfil.
+mismos de **Principiante**, de modo que activar las cinco casillas produce el
+mismo resultado que elegir ese perfil.
 
 ## Protección de melodía (`tagMelody`)
 
