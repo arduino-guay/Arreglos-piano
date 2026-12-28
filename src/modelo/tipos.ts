@@ -1,5 +1,3 @@
-import type { VELOCIDADES_REPRODUCCION } from './constantes'
-
 /**
  * Mano que interpreta un evento dentro del pentagrama de piano.
  */
@@ -81,9 +79,9 @@ export interface ScoreModel {
 }
 
 /**
- * Factor de velocidad de reproducción permitido (sin alterar la afinación).
+ * Factor de velocidad de reproducción derivado del tempo en BPM elegido (sin alterar la afinación).
  */
-export type VelocidadReproduccion = (typeof VELOCIDADES_REPRODUCCION)[number]
+export type VelocidadReproduccion = number
 
 /** Vista activa de la partitura en el área principal. */
 export type VistaPartitura = 'original' | 'simplificada'

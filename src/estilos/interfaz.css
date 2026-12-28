@@ -425,11 +425,56 @@ label {
   cursor: not-allowed;
 }
 
-.tempos {
+.tempo-cabecera {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tempo-cabecera .tempo-etiqueta {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tempo-cabecera .tempo-mando {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   font-family: "Azeret Mono", monospace;
   font-size: 10px;
+  color: var(--pizarra);
+}
+
+.tempo-cabecera .tempo-deslizante {
+  width: 88px;
+  margin: 0;
+  accent-color: var(--vino);
+  cursor: pointer;
+}
+
+.tempo-cabecera .tempo-numero {
+  width: 38px;
+  padding: 1px 0;
+  border: 0;
+  border-bottom: 1px solid var(--filete);
+  background: transparent;
+  color: var(--tinta);
+  font: 600 11px "Azeret Mono", monospace;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.tempo-cabecera .tempo-numero::-webkit-inner-spin-button,
+.tempo-cabecera .tempo-numero::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.tempo-cabecera .tempo-numero:disabled,
+.tempo-cabecera .tempo-deslizante:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .tempo {

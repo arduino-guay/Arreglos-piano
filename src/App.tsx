@@ -12,6 +12,7 @@ import {
 import { diagnosticarDificultad } from './analisis/diagnostico'
 import { aplicarPropuestaArmonica, armonizarMelodia } from './armonia/melodyHarmonizer'
 import { construirLineaDeTiempo } from './audio/lineaDeTiempo'
+import { acotarTempoReproduccion, factorVelocidadDesdeTempo } from './audio/tiempoReproduccion'
 import { useReproductor } from './audio/useReproductor'
 import { CabeceraAplicacion } from './componentes/CabeceraAplicacion'
 import { InspectorCifrado } from './componentes/InspectorCifrado'
@@ -24,12 +25,12 @@ import {
   MAXIMO_PASOS_HISTORIAL_CIFRADO,
   SEMITONOS_TRANSPOSICION_MAXIMOS,
   SEMITONOS_TRANSPOSICION_MINIMOS,
+  TEMPO_DEFECTO_BPM,
   TITULO_DEFECTO,
   TRANSPOSICION_DEFECTO_SEMITONOS,
-  VELOCIDAD_REPRODUCCION_DEFECTO,
 } from './modelo/constantes'
 import { formatearDuracion } from './modelo/formato'
-import type { ScoreModel, VelocidadReproduccion, VistaPartitura } from './modelo/tipos'
+import type { ScoreModel, VistaPartitura } from './modelo/tipos'
 import { serializarMusicXml } from './musicxml/modelToMusicXml'
 import { leerMusicXmlDeArchivo } from './musicxml/archivoMusicXml'
 import { parsearMusicXml } from './musicxml/musicXmlToModel'
@@ -97,9 +98,8 @@ function App() {
   const [estado, setEstado] = useState<EstadoCarga>(() =>
     analizarXml(ejemploPianoXml, 'ejemploPiano.musicxml'),
   )
-  const [velocidad, setVelocidad] = useState<VelocidadReproduccion>(
-    VELOCIDAD_REPRODUCCION_DEFECTO,
-  )
+  // `null` sigue el tempo de la partitura cargada; un número fija el BPM elegido.
+  const [tempoEditado, setTempoEditado] = useState<number | null>(null)
   const [balance, setBalance] = useState(BALANCE_MANOS_DEFECTO)
   const [colorearNotas, setColorearNotas] = useState(true)
   const [idPerfil, setIdPerfil] = useState<IdPerfilDificultad>('original')
@@ -239,6 +239,10 @@ function App() {
     subtituloObra,
     estado.xmlOriginal,
   ])
+
+  const tempoPartituraBpm = partituraVista?.tempoBpm ?? TEMPO_DEFECTO_BPM
+  const tempoReproduccionBpm = acotarTempoReproduccion(tempoEditado ?? tempoPartituraBpm)
+  const velocidad = factorVelocidadDesdeTempo(tempoReproduccionBpm, tempoPartituraBpm)
 
   const reproductor = useReproductor(partituraVista, velocidad, balance)
   const totalCompases = partituraVista?.measures.length ?? 0
@@ -434,6 +438,7 @@ function App() {
         setHistorialCifrado([])
         setVersionPartitura((version) => version + 1)
         setTransposicion(TRANSPOSICION_DEFECTO_SEMITONOS)
+        setTempoEditado(null)
         setTituloEditado(null)
         setSubtituloEditado(null)
         setEditandoObra(false)
@@ -492,14 +497,14 @@ function App() {
         reproduciendo={reproductor.reproduciendo}
         cargandoAudio={reproductor.cargando}
         errorAudio={reproductor.error}
-        velocidad={velocidad}
+        tempoBpm={tempoReproduccionBpm}
         balance={balance}
         colorearNotas={colorearNotas}
         transposicion={transposicion}
         onCargarArchivo={manejarArchivo}
         onDescargarMusicXml={descargarMusicXml}
         onAlternarReproduccion={() => void reproductor.alternar()}
-        onCambiarVelocidad={setVelocidad}
+        onCambiarTempoBpm={setTempoEditado}
         onCambiarBalance={setBalance}
         onCambiarColoreado={setColorearNotas}
         onCambiarTransposicion={cambiarTransposicion}

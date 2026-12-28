@@ -1,4 +1,4 @@
-import type { ScoreModel, VelocidadReproduccion } from '../modelo/tipos'
+import type { ScoreModel } from '../modelo/tipos'
 import { ControlesBalance } from './ControlesBalance'
 import { ControlesColoreado } from './ControlesColoreado'
 import { ControlesReproduccion } from './ControlesReproduccion'
@@ -11,14 +11,14 @@ interface PropsCabeceraAplicacion {
   reproduciendo: boolean
   cargandoAudio: boolean
   errorAudio: string | null
-  velocidad: VelocidadReproduccion
+  tempoBpm: number
   balance: number
   colorearNotas: boolean
   transposicion: number
   onCargarArchivo: (archivo: File) => void
   onDescargarMusicXml: () => void
   onAlternarReproduccion: () => void
-  onCambiarVelocidad: (velocidad: VelocidadReproduccion) => void
+  onCambiarTempoBpm: (bpm: number) => void
   onCambiarBalance: (balance: number) => void
   onCambiarColoreado: (colorear: boolean) => void
   onCambiarTransposicion: (desplazamiento: number) => void
@@ -38,14 +38,14 @@ export function CabeceraAplicacion({
   reproduciendo,
   cargandoAudio,
   errorAudio,
-  velocidad,
+  tempoBpm,
   balance,
   colorearNotas,
   transposicion,
   onCargarArchivo,
   onDescargarMusicXml,
   onAlternarReproduccion,
-  onCambiarVelocidad,
+  onCambiarTempoBpm,
   onCambiarBalance,
   onCambiarColoreado,
   onCambiarTransposicion,
@@ -86,10 +86,10 @@ export function CabeceraAplicacion({
           reproduciendo={reproduciendo}
           cargandoAudio={cargandoAudio}
           errorAudio={errorAudio}
-          velocidad={velocidad}
+          tempoBpm={tempoBpm}
           puedeReproducir={puedeReproducir}
           onAlternarReproduccion={onAlternarReproduccion}
-          onCambiarVelocidad={onCambiarVelocidad}
+          onCambiarTempoBpm={onCambiarTempoBpm}
         />
 
         <ControlesBalance balance={balance} onCambiarBalance={onCambiarBalance} />

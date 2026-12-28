@@ -167,8 +167,12 @@ export const NOMBRES_SOSTENIDOS_POR_SEMITONO: readonly string[] = [
   'B',
 ]
 
-export const VELOCIDADES_REPRODUCCION = [0.5, 0.75, 1] as const
+/** Factor de velocidad neutro (tempo original de la partitura). */
 export const VELOCIDAD_REPRODUCCION_DEFECTO = 1
+/** Límites normales del metrónomo para el tempo de reproducción, en BPM. */
+export const TEMPO_REPRODUCCION_MINIMO_BPM = 30
+export const TEMPO_REPRODUCCION_MAXIMO_BPM = 240
+export const PASO_TEMPO_REPRODUCCION_BPM = 1
 export const SEGUNDOS_POR_MINUTO = 60
 export const MILISEGUNDOS_POR_SEGUNDO = 1000
 export const RETRASO_INICIO_REPRODUCCION_SEGUNDOS = 0.05
