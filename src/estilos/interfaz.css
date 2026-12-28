@@ -182,11 +182,71 @@ label {
   color: var(--pizarra);
 }
 
+/* Balance simétrico: el relleno nace en el centro y crece hacia el lado elegido,
+   para no leerse como un medidor de volumen que sube de izquierda a derecha. */
 .balance-cabecera .balance-deslizante {
+  -webkit-appearance: none;
+  appearance: none;
+  --balance-radio-pulgar: 6px;
   width: 72px;
+  height: 16px;
   margin: 0;
-  accent-color: var(--vino);
+  background: transparent;
   cursor: pointer;
+}
+
+.balance-cabecera .balance-deslizante::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--pizarra), var(--pizarra)) center / 2px 100% no-repeat,
+    linear-gradient(
+      to right,
+      rgba(23, 23, 23, 0.16) 0 calc(50% + min(0px, var(--balance-desviacion))),
+      var(--vino) calc(50% + min(0px, var(--balance-desviacion)))
+        calc(50% + max(0px, var(--balance-desviacion))),
+      rgba(23, 23, 23, 0.16) calc(50% + max(0px, var(--balance-desviacion))) 100%
+    );
+  --balance-desviacion: calc(
+    var(--balance-valor, 0) * (50% - var(--balance-radio-pulgar))
+  );
+}
+
+.balance-cabecera .balance-deslizante::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: calc(var(--balance-radio-pulgar) * 2);
+  height: calc(var(--balance-radio-pulgar) * 2);
+  margin-top: -4px;
+  border: 2px solid var(--papel);
+  border-radius: 50%;
+  background: var(--tinta);
+}
+
+.balance-cabecera .balance-deslizante::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--pizarra), var(--pizarra)) center / 2px 100% no-repeat,
+    linear-gradient(
+      to right,
+      rgba(23, 23, 23, 0.16) 0 calc(50% + min(0px, var(--balance-desviacion))),
+      var(--vino) calc(50% + min(0px, var(--balance-desviacion)))
+        calc(50% + max(0px, var(--balance-desviacion))),
+      rgba(23, 23, 23, 0.16) calc(50% + max(0px, var(--balance-desviacion))) 100%
+    );
+  --balance-desviacion: calc(
+    var(--balance-valor, 0) * (50% - var(--balance-radio-pulgar))
+  );
+}
+
+.balance-cabecera .balance-deslizante::-moz-range-thumb {
+  box-sizing: border-box;
+  width: calc(var(--balance-radio-pulgar) * 2);
+  height: calc(var(--balance-radio-pulgar) * 2);
+  border: 2px solid var(--papel);
+  border-radius: 50%;
+  background: var(--tinta);
 }
 
 .colores-cabecera .alternador {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { factorVolumenMano } from '../audio/balanceManos'
 import {
   BALANCE_MANOS_MAXIMO,
@@ -24,6 +25,11 @@ export function ControlesBalance({ balance, onCambiarBalance }: PropsControlesBa
   )
   const volumenDerecha = Math.round(factorVolumenMano('right', balance) * PORCENTAJE_COMPLETO)
   const descripcionVolumen = `Volumen mano izquierda ${volumenIzquierda}%, mano derecha ${volumenDerecha}%`
+  // Desviación normalizada (-1 a 1) que el CSS usa para pintar el relleno simétrico
+  // desde el centro del riel hacia el lado elegido, no como un medidor de volumen.
+  const estiloBalance = {
+    '--balance-valor': balance / BALANCE_MANOS_MAXIMO,
+  } as CSSProperties
 
   return (
     <div className="balance-cabecera" role="group" aria-label="Balance de volumen entre manos">
@@ -35,6 +41,7 @@ export function ControlesBalance({ balance, onCambiarBalance }: PropsControlesBa
         <input
           type="range"
           className="balance-deslizante"
+          style={estiloBalance}
           min={BALANCE_MANOS_MINIMO}
           max={BALANCE_MANOS_MAXIMO}
           step={PASO_BALANCE_MANOS}
