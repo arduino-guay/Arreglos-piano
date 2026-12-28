@@ -16,15 +16,18 @@ export interface EstadoReproductor {
 
 /**
  * Hook React que conecta el `MotorReproduccion` con los controles de la UI.
- * Reinicia la reproducción cuando cambia la partitura y aplica cambios de
- * velocidad en caliente sin cambiar la afinación.
+ * Reinicia la reproducción cuando cambia la partitura, aplica cambios de
+ * velocidad en caliente sin cambiar la afinación y actualiza el balance de
+ * volumen entre manos.
  * @param partitura Partitura actual o `null`.
  * @param velocidad Factor de velocidad seleccionado.
+ * @param balance Posición del balance de volumen entre manos.
  * @returns Estado y acciones de reproducción.
  */
 export function useReproductor(
   partitura: ScoreModel | null,
   velocidad: VelocidadReproduccion,
+  balance: number,
 ): EstadoReproductor {
   const [reproduciendo, setReproduciendo] = useState(false)
   const [cargando, setCargando] = useState(false)
@@ -53,6 +56,10 @@ export function useReproductor(
       void motor.cambiarVelocidad(partitura, velocidad)
     }
   }, [velocidad, partitura, motor])
+
+  useEffect(() => {
+    motor.establecerBalance(balance)
+  }, [balance, motor])
 
   /** Alterna entre reproducir y pausar, cargando el piano si aún no está listo. */
   const alternar = async (): Promise<void> => {

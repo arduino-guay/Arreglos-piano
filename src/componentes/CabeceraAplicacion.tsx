@@ -1,4 +1,5 @@
 import type { ScoreModel, VelocidadReproduccion } from '../modelo/tipos'
+import { ControlesBalance } from './ControlesBalance'
 import { ControlesColoreado } from './ControlesColoreado'
 import { ControlesReproduccion } from './ControlesReproduccion'
 import { ControlesTransposicion } from './ControlesTransposicion'
@@ -11,20 +12,23 @@ interface PropsCabeceraAplicacion {
   cargandoAudio: boolean
   errorAudio: string | null
   velocidad: VelocidadReproduccion
+  balance: number
   colorearNotas: boolean
   transposicion: number
   onCargarArchivo: (archivo: File) => void
   onDescargarMusicXml: () => void
   onAlternarReproduccion: () => void
   onCambiarVelocidad: (velocidad: VelocidadReproduccion) => void
+  onCambiarBalance: (balance: number) => void
   onCambiarColoreado: (colorear: boolean) => void
   onCambiarTransposicion: (desplazamiento: number) => void
 }
 
 /**
  * Cabecera fija con la marca, la identificación del archivo, los controles de
- * transposición, reproducción y coloreado, y las acciones de apertura y exportación del MusicXML.
- * @param props Datos de la partitura y callbacks de archivo, transposición, reproducción y coloreado.
+ * transposición, reproducción, balance de volumen y coloreado, y las acciones
+ * de apertura y exportación del MusicXML.
+ * @param props Datos de la partitura y callbacks de archivo, transposición, reproducción, balance y coloreado.
  * @returns Elemento `<header>` de la aplicación.
  */
 export function CabeceraAplicacion({
@@ -35,12 +39,14 @@ export function CabeceraAplicacion({
   cargandoAudio,
   errorAudio,
   velocidad,
+  balance,
   colorearNotas,
   transposicion,
   onCargarArchivo,
   onDescargarMusicXml,
   onAlternarReproduccion,
   onCambiarVelocidad,
+  onCambiarBalance,
   onCambiarColoreado,
   onCambiarTransposicion,
 }: PropsCabeceraAplicacion) {
@@ -85,6 +91,8 @@ export function CabeceraAplicacion({
           onAlternarReproduccion={onAlternarReproduccion}
           onCambiarVelocidad={onCambiarVelocidad}
         />
+
+        <ControlesBalance balance={balance} onCambiarBalance={onCambiarBalance} />
 
         <ControlesColoreado
           colorearNotas={colorearNotas}

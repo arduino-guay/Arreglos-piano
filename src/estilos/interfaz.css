@@ -162,6 +162,33 @@ label {
   white-space: nowrap;
 }
 
+.balance-cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.balance-cabecera .balance-etiqueta {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.balance-cabecera .balance-mando {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: "Azeret Mono", monospace;
+  font-size: 10px;
+  color: var(--pizarra);
+}
+
+.balance-cabecera .balance-deslizante {
+  width: 72px;
+  margin: 0;
+  accent-color: var(--vino);
+  cursor: pointer;
+}
+
 .colores-cabecera .alternador {
   font-size: 11.5px;
   font-weight: 600;

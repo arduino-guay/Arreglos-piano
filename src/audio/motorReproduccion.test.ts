@@ -1,3 +1,4 @@
+import { SplendidGrandPiano } from 'smplr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScoreModel } from '../modelo/tipos'
 
@@ -15,17 +16,30 @@ vi.mock('smplr', () => ({
   })),
 }))
 
+class GananciaAudioFalsa {
+  gain = { value: 1, setTargetAtTime: vi.fn() }
+  connect = vi.fn()
+  disconnect = vi.fn()
+}
+
 class ContextoAudioFalso {
   static ultimo: ContextoAudioFalso | null = null
   currentTime = 0
   state = 'running'
   destination = {}
+  ganancias: GananciaAudioFalsa[] = []
   resume = vi.fn(async () => undefined)
   close = vi.fn(async () => undefined)
 
   constructor() {
     ContextoAudioFalso.ultimo = this
   }
+
+  createGain = vi.fn(() => {
+    const ganancia = new GananciaAudioFalsa()
+    this.ganancias.push(ganancia)
+    return ganancia
+  })
 }
 
 import { MotorReproduccion } from './motorReproduccion'
@@ -78,10 +92,43 @@ const partitura: ScoreModel = {
   ],
 }
 
+const partituraDosManos: ScoreModel = {
+  title: 'Dos manos',
+  tempoBpm: 120,
+  measures: [
+    {
+      number: 1,
+      timeSignature: [4, 4],
+      keySignature: 'C',
+      events: [
+        {
+          id: 'd1',
+          midi: 72,
+          pitchName: 'C5',
+          startBeat: 0,
+          durationBeats: 4,
+          voice: 1,
+          hand: 'right',
+        },
+        {
+          id: 'i1',
+          midi: 48,
+          pitchName: 'C3',
+          startBeat: 0,
+          durationBeats: 4,
+          voice: 1,
+          hand: 'left',
+        },
+      ],
+    },
+  ],
+}
+
 describe('MotorReproduccion', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.stubGlobal('AudioContext', ContextoAudioFalso)
+    vi.mocked(SplendidGrandPiano).mockClear()
     iniciarPiano.mockClear()
     detenerPiano.mockClear()
     liberarPiano.mockClear()
@@ -171,6 +218,33 @@ describe('MotorReproduccion', () => {
 
     expect(iniciarPiano).not.toHaveBeenCalled()
     expect(motor.estaReproduciendo()).toBe(false)
+  })
+
+  it('separa las manos en dos instrumentos y ajusta el balance en sus ganancias', async () => {
+    const motor = new MotorReproduccion()
+    await motor.reproducir(partituraDosManos, 1)
+
+    const llamadas = vi.mocked(SplendidGrandPiano).mock.calls
+    expect(llamadas).toHaveLength(2)
+    const opciones = (midi: number) =>
+      llamadas.find(([, opcionesPiano]) => opcionesPiano?.notesToLoad?.notes?.includes(midi))![1]!
+    const gananciaDerecha = opciones(72).destination as unknown as GananciaAudioFalsa
+    const gananciaIzquierda = opciones(48).destination as unknown as GananciaAudioFalsa
+    expect(gananciaDerecha).not.toBe(gananciaIzquierda)
+    expect(gananciaDerecha.gain.value).toBe(1)
+    expect(gananciaIzquierda.gain.value).toBe(1)
+    expect(iniciarPiano.mock.calls.map(([evento]) => evento.note).sort((a, b) => a - b)).toEqual([
+      48, 72,
+    ])
+
+    motor.establecerBalance(-60)
+
+    expect(gananciaDerecha.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.4, 0, 0.02)
+    expect(gananciaIzquierda.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.02)
+
+    motor.dispose()
+    expect(gananciaDerecha.disconnect).toHaveBeenCalled()
+    expect(gananciaIzquierda.disconnect).toHaveBeenCalled()
   })
 
   it('cambia la velocidad en caliente manteniendo las alturas MIDI', async () => {

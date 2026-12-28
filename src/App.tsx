@@ -20,6 +20,7 @@ import { PanelControl } from './componentes/PanelControl'
 import { VistaImpresion } from './componentes/VistaImpresion'
 import { VisorPartitura } from './componentes/VisorPartitura'
 import {
+  BALANCE_MANOS_DEFECTO,
   MAXIMO_PASOS_HISTORIAL_CIFRADO,
   SEMITONOS_TRANSPOSICION_MAXIMOS,
   SEMITONOS_TRANSPOSICION_MINIMOS,
@@ -99,6 +100,7 @@ function App() {
   const [velocidad, setVelocidad] = useState<VelocidadReproduccion>(
     VELOCIDAD_REPRODUCCION_DEFECTO,
   )
+  const [balance, setBalance] = useState(BALANCE_MANOS_DEFECTO)
   const [colorearNotas, setColorearNotas] = useState(true)
   const [idPerfil, setIdPerfil] = useState<IdPerfilDificultad>('original')
   const [reglasActivas, setReglasActivas] = useState<ReglasActivas>(() =>
@@ -238,7 +240,7 @@ function App() {
     estado.xmlOriginal,
   ])
 
-  const reproductor = useReproductor(partituraVista, velocidad)
+  const reproductor = useReproductor(partituraVista, velocidad, balance)
   const totalCompases = partituraVista?.measures.length ?? 0
   const totalNotas = partituraVista
     ? partituraVista.measures.reduce((suma, compas) => suma + compas.events.length, 0)
@@ -491,12 +493,14 @@ function App() {
         cargandoAudio={reproductor.cargando}
         errorAudio={reproductor.error}
         velocidad={velocidad}
+        balance={balance}
         colorearNotas={colorearNotas}
         transposicion={transposicion}
         onCargarArchivo={manejarArchivo}
         onDescargarMusicXml={descargarMusicXml}
         onAlternarReproduccion={() => void reproductor.alternar()}
         onCambiarVelocidad={setVelocidad}
+        onCambiarBalance={setBalance}
         onCambiarColoreado={setColorearNotas}
         onCambiarTransposicion={cambiarTransposicion}
       />

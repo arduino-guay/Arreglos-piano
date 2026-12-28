@@ -1,12 +1,15 @@
 import { SplendidGrandPiano, type Smplr } from 'smplr'
 import {
+  BALANCE_MANOS_DEFECTO,
+  CONSTANTE_TIEMPO_VOLUMEN_SEGUNDOS,
   MILISEGUNDOS_POR_SEGUNDO,
   RETRASO_INICIO_REPRODUCCION_SEGUNDOS,
   TOLERANCIA_TIEMPO_SEGUNDOS,
   VELOCIDAD_NOTA_MIDI,
   VELOCIDAD_REPRODUCCION_DEFECTO,
 } from '../modelo/constantes'
-import type { ScoreModel } from '../modelo/tipos'
+import type { Hand, ScoreModel } from '../modelo/tipos'
+import { factorVolumenMano } from './balanceManos'
 import {
   beatsASegundos,
   calcularBeatsTotales,
@@ -14,15 +17,44 @@ import {
   segundosABeats,
 } from './lineaDeTiempo'
 
+/** Manos con instrumento propio para poder balancear su volumen por separado. */
+const MANOS: readonly Hand[] = ['right', 'left']
+
+interface PianoMano {
+  piano: Smplr
+  ganancia: GainNode
+  claveNotas: string
+}
+
+/**
+ * Agrupa las alturas MIDI que usa cada mano, sin contar notas de adorno.
+ * @param score Partitura a analizar.
+ * @returns Alturas MIDI ordenadas y sin repeticiones por mano.
+ */
+function agruparNotasPorMano(score: ScoreModel): Record<Hand, number[]> {
+  const notas: Record<Hand, Set<number>> = { right: new Set(), left: new Set() }
+  for (const compas of score.measures) {
+    for (const evento of compas.events) {
+      if (!evento.isGraceNote) notas[evento.hand].add(evento.midi)
+    }
+  }
+  return {
+    right: Array.from(notas.right).sort((a, b) => a - b),
+    left: Array.from(notas.left).sort((a, b) => a - b),
+  }
+}
+
 /**
  * Motor de reproducción de partituras con `smplr` (`SplendidGrandPiano`).
  * Programa las notas en un `AudioContext`, permite pausar/reanudar por posición
- * en negras y cambiar la velocidad sin tocar la altura MIDI de las notas.
+ * en negras, cambiar la velocidad sin tocar la altura MIDI de las notas y
+ * balancear el volumen entre mano izquierda y derecha en caliente.
  */
 export class MotorReproduccion {
   private contexto: AudioContext | null = null
-  private piano: Smplr | null = null
-  private claveNotas = ''
+  // Un instrumento por mano, cada uno con su propio nodo de ganancia para el balance.
+  private pianos: Record<Hand, PianoMano | null> = { right: null, left: null }
+  private balance = BALANCE_MANOS_DEFECTO
   private velocidad = VELOCIDAD_REPRODUCCION_DEFECTO
   private reproduciendo = false
   private posicionBeats = 0
@@ -73,32 +105,46 @@ export class MotorReproduccion {
   }
 
   /**
-   * Carga las muestras del piano necesarias para una partitura.
-   * Si la partitura usa las mismas notas que el piano ya cargado, reutiliza el instrumento.
+   * Carga las muestras del piano necesarias para una partitura, con un instrumento
+   * independiente por mano para poder balancear su volumen.
+   * Si una mano usa las mismas notas que su piano ya cargado, reutiliza el instrumento.
    * @param score Partitura que se va a reproducir.
    */
   async asegurarPiano(score: ScoreModel): Promise<void> {
-    const notas = Array.from(
-      new Set(
-        score.measures.flatMap((compas) =>
-          compas.events.filter((evento) => !evento.isGraceNote).map((evento) => evento.midi),
-        ),
-      ),
-    ).sort((a, b) => a - b)
-
-    if (notas.length === 0) return
-    const clave = notas.join(',')
-    if (this.piano && this.claveNotas === clave) return
+    const notasPorMano = agruparNotasPorMano(score)
+    if (MANOS.every((mano) => notasPorMano[mano].length === 0)) return
 
     const contexto = this.obtenerContexto()
     if (contexto.state === 'suspended') await contexto.resume()
 
-    if (this.piano) {
-      this.piano.dispose()
-      this.piano = null
-    }
+    await Promise.all(
+      MANOS.map((mano) => this.asegurarPianoMano(mano, notasPorMano[mano], contexto)),
+    )
+  }
+
+  /**
+   * Crea o reutiliza el piano de una mano con un nodo de ganancia que refleja el balance actual.
+   * @param mano Mano del instrumento.
+   * @param notas Alturas MIDI que interpreta la mano.
+   * @param contexto Contexto de audio ya activo.
+   */
+  private async asegurarPianoMano(
+    mano: Hand,
+    notas: number[],
+    contexto: AudioContext,
+  ): Promise<void> {
+    const existente = this.pianos[mano]
+    const clave = notas.join(',')
+    if (existente && existente.claveNotas === clave) return
+    if (existente) this.liberarPianoMano(mano)
+    if (notas.length === 0) return
+
+    const ganancia = contexto.createGain()
+    ganancia.gain.value = factorVolumenMano(mano, this.balance)
+    ganancia.connect(contexto.destination)
 
     const piano = SplendidGrandPiano(contexto, {
+      destination: ganancia,
       // Solo se descargan las notas usadas y la capa de velocidad que realmente se interpreta.
       notesToLoad: {
         notes: notas,
@@ -106,13 +152,47 @@ export class MotorReproduccion {
         fallback: 'nearest',
       },
     })
-    this.piano = piano
+    this.pianos[mano] = { piano, ganancia, claveNotas: clave }
     await piano.ready
-    if (this.piano !== piano) {
+    // Si se detuvo o se recargó mientras se descargaban las muestras, se descarta esta instancia.
+    if (this.pianos[mano]?.piano !== piano) {
       piano.dispose()
-      return
+      ganancia.disconnect()
     }
-    this.claveNotas = clave
+  }
+
+  /** Libera el instrumento y el nodo de ganancia de una mano. */
+  private liberarPianoMano(mano: Hand): void {
+    const actual = this.pianos[mano]
+    if (!actual) return
+    this.pianos[mano] = null
+    actual.piano.dispose()
+    actual.ganancia.disconnect()
+  }
+
+  /** Detiene todas las notas programadas sin liberar los instrumentos. */
+  private detenerPianos(): void {
+    for (const mano of MANOS) this.pianos[mano]?.piano.stop()
+  }
+
+  /**
+   * Ajusta el balance de volumen entre manos, también durante la reproducción.
+   * @param balance Posición del balance: negativo favorece a la izquierda y positivo a la derecha (como el deslizador).
+   */
+  establecerBalance(balance: number): void {
+    this.balance = balance
+    const contexto = this.contexto
+    if (!contexto) return
+    for (const mano of MANOS) {
+      const actual = this.pianos[mano]
+      if (!actual) continue
+      // Rampa corta sobre la ganancia para evitar chasquidos al arrastrar el deslizante.
+      actual.ganancia.gain.setTargetAtTime(
+        factorVolumenMano(mano, balance),
+        contexto.currentTime,
+        CONSTANTE_TIEMPO_VOLUMEN_SEGUNDOS,
+      )
+    }
   }
 
   /**
@@ -140,7 +220,7 @@ export class MotorReproduccion {
     for (const evento of linea.eventos) {
       if (evento.inicioSegundos < offsetSegundos - TOLERANCIA_TIEMPO_SEGUNDOS) continue
       const desfase = Math.max(0, evento.inicioSegundos - offsetSegundos)
-      this.piano?.start({
+      this.pianos[evento.hand]?.piano.start({
         note: evento.midi,
         time: inicioContexto + desfase,
         duration: evento.duracionSegundos,
@@ -170,7 +250,7 @@ export class MotorReproduccion {
     if (!this.reproduciendo) return
     this.posicionBeats = this.obtenerPosicionBeats(score)
     this.limpiarTemporizador()
-    this.piano?.stop()
+    this.detenerPianos()
     this.reproduciendo = false
   }
 
@@ -178,7 +258,7 @@ export class MotorReproduccion {
   detener(): void {
     this.generacion += 1
     this.limpiarTemporizador()
-    this.piano?.stop()
+    this.detenerPianos()
     this.reproduciendo = false
     this.posicionBeats = 0
   }
@@ -195,7 +275,7 @@ export class MotorReproduccion {
     if (estabaReproduciendo) {
       this.generacion += 1
       this.limpiarTemporizador()
-      this.piano?.stop()
+      this.detenerPianos()
       this.reproduciendo = false
     }
     this.posicionBeats = Math.max(0, Math.min(duracionTotal, beatsPosicion))
@@ -214,21 +294,19 @@ export class MotorReproduccion {
     if (estabaReproduciendo) {
       this.posicionBeats = this.obtenerPosicionBeats(score)
       this.limpiarTemporizador()
-      this.piano?.stop()
+      this.detenerPianos()
       this.reproduciendo = false
     }
     this.velocidad = velocidad
     if (estabaReproduciendo) await this.reproducir(score, velocidad)
   }
 
-  /** Libera el instrumento y el contexto de audio; la instancia queda reutilizable. */
+  /** Libera los instrumentos y el contexto de audio; la instancia queda reutilizable. */
   dispose(): void {
     this.generacion += 1
     this.limpiarTemporizador()
-    this.piano?.stop()
-    this.piano?.dispose()
-    this.piano = null
-    this.claveNotas = ''
+    this.detenerPianos()
+    for (const mano of MANOS) this.liberarPianoMano(mano)
     this.reproduciendo = false
     this.posicionBeats = 0
     const contexto = this.contexto

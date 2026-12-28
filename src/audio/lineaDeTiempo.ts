@@ -13,6 +13,7 @@ export interface EventoProgramado {
   inicioSegundos: number
   duracionSegundos: number
   velocity: number
+  hand: Hand
 }
 
 /** Línea de tiempo completa de una partitura para una velocidad concreta. */
@@ -159,6 +160,7 @@ export function construirLineaDeTiempo(
       inicioSegundos: beatsASegundos(evento.inicioBeat, score.tempoBpm, velocidad),
       duracionSegundos: beatsASegundos(evento.duracionBeats, score.tempoBpm, velocidad),
       velocity: VELOCIDAD_NOTA_MIDI,
+      hand: evento.hand,
     }))
     .sort((a, b) => a.inicioSegundos - b.inicioSegundos || a.midi - b.midi)
 

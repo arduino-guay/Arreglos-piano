@@ -175,6 +175,17 @@ export const RETRASO_INICIO_REPRODUCCION_SEGUNDOS = 0.05
 export const TOLERANCIA_TIEMPO_SEGUNDOS = 1e-6
 export const VELOCIDAD_NOTA_MIDI = 90
 
+/**
+ * Balance de volumen entre manos en porcentaje: 0 equilibra ambas manos,
+ * -100 (izquierda del deslizador) deja solo la mano izquierda y 100 solo la derecha.
+ */
+export const BALANCE_MANOS_MINIMO = -100
+export const BALANCE_MANOS_MAXIMO = 100
+export const BALANCE_MANOS_DEFECTO = 0
+export const PASO_BALANCE_MANOS = 1
+/** Constante de tiempo de la rampa de volumen al mover el balance, en segundos. */
+export const CONSTANTE_TIEMPO_VOLUMEN_SEGUNDOS = 0.02
+
 /** Figuras estándar expresadas en divisiones con 48 divisiones por negra. */
 export const FIGURAS_MUSICALES: readonly { tipo: string; duracion: number; puntillo: boolean }[] = [
   { tipo: 'whole', duracion: 288, puntillo: true },

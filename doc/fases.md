@@ -58,6 +58,7 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 - [x] Mostrar cifrado de acordes en el pentagrama al añadir/sustituir acompañamiento.
 - [x] Añadir cifrado de acordes basado en el acompañamiento actual cuando la partitura no trae acordes y el acompañamiento está desactivado.
 - [x] Permitir edición de título y subtítulo de la obra.
+- [x] Añadir control deslizante de balance de volumen entre mano izquierda y derecha en la cabecera.
 - [x] Marcar un compás con el ratón para situar el cursor y reproducir desde ese compás.
 - [x] Activar el coloreado de notas por defecto.
 - [ ] *(Diferido)* Integrar `abcjs` e implementar `abcToModel.ts` y `modelToAbc.ts`.
