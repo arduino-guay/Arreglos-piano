@@ -198,6 +198,30 @@ describe('parsearMusicXml', () => {
     expect(new Set(compas.events.map((evento) => evento.id)).size).toBe(compas.events.length)
   })
 
+  it('mide la duración real de una anacrusa incluyendo sus silencios', () => {
+    const xml = `<?xml version="1.0"?>
+<score-partwise version="3.1">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="0" implicit="yes">
+      <attributes><divisions>2</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><staff>1</staff></note>
+      <note><pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch><duration>1</duration><voice>1</voice><staff>1</staff></note>
+      <backup><duration>2</duration></backup>
+      <note><rest/><duration>2</duration><voice>5</voice><staff>2</staff></note>
+    </measure>
+    <measure number="1">
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><staff>1</staff></note>
+    </measure>
+  </part>
+</score-partwise>`
+    const score = parsearMusicXml(xml)
+
+    expect(score.measures[0].durationBeats).toBeCloseTo(1, 6)
+    expect(score.measures[0].timeSignature).toEqual([3, 4])
+    expect(score.measures[1].durationBeats).toBeCloseTo(3, 6)
+  })
+
   it('rechaza XML mal formado o documentos que no son score-partwise', () => {
     expect(() => parsearMusicXml('<score-partwise><part>')).toThrow('XML válido')
     expect(() => parsearMusicXml('<otra-cosa/>')).toThrow('score-partwise')

@@ -11,6 +11,24 @@ export interface OpcionesPaginaImpresion {
 /** Disposición real de la partitura: por página, compases que tiene cada sistema. */
 export type DisposicionImpresion = readonly (readonly number[])[]
 
+/** Atributos que el CSS lee con `attr()` para estampar la numeración y el título de cada página. */
+export const ATRIBUTO_NUMERACION_PAGINA = 'data-numeracion-pagina'
+export const ATRIBUTO_TITULO_PARTITURA = 'data-titulo-partitura'
+
+/**
+ * Estampa en cada página renderizada por OSMD la numeración «x/n» y el título de
+ * la obra; el CSS los pinta con pseudo-elementos en las esquinas de la página.
+ * @param contenedor Contenedor de OSMD con un hijo por página.
+ * @param titulo Título de la obra (solo se muestra en las páginas posteriores a la primera).
+ */
+export function estamparNumeracionYTituloPaginas(contenedor: HTMLElement, titulo: string): void {
+  const paginas = Array.from(contenedor.children)
+  paginas.forEach((pagina, indice) => {
+    pagina.setAttribute(ATRIBUTO_NUMERACION_PAGINA, `${indice + 1}/${paginas.length}`)
+    pagina.setAttribute(ATRIBUTO_TITULO_PARTITURA, titulo)
+  })
+}
+
 /** Forma mínima de la hoja gráfica de OSMD necesaria para leer su disposición. */
 interface HojaGraficaImpresion {
   MusicPages: readonly {

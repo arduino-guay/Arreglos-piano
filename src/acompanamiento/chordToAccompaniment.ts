@@ -1,6 +1,6 @@
 import { nombreNotaDesdeMidi, obtenerAcordeTonal, semitonoDesdeClaseAltura } from '../armonia/analisisTonal'
 import { SEMITONOS_POR_OCTAVA, TOLERANCIA_METRICA_BEATS, VOZ_DEFECTO } from '../modelo/constantes'
-import { beatsPorCompas } from '../modelo/notas'
+import { duracionCompas } from '../modelo/notas'
 import type { Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
 import { clonarPartitura } from '../simplificacion/utilidades'
 
@@ -826,7 +826,7 @@ export function chordToAccompaniment(
       : opcionesCompletas.cantidadNotas
 
   copia.measures = copia.measures.map((compas) => {
-    const totalBeats = beatsPorCompas(compas.timeSignature)
+    const totalBeats = duracionCompas(compas)
     const { segmentos, referencia: nuevaReferencia } = construirSegmentos(
       compas,
       totalBeats,

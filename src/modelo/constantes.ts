@@ -22,6 +22,13 @@ export const ZOOM_IMPRESION_MINIMO = 0.5
 export const PASO_REDUCCION_ZOOM_IMPRESION = 0.05
 export const PAGINAS_MINIMAS_IMPRESION = 1
 export const INTERVALO_NUMERACION_COMPASES_IMPRESION = 1
+/**
+ * Margen superior reservado en las páginas posteriores a la primera (en unidades OSMD;
+ * 1 unidad = 10 px con zoom 1) para estampar el título corrido de la partitura.
+ */
+export const MARGEN_SUPERIOR_TITULO_IMPRESION = 9
+/** Margen inferior reservado (mismas unidades) para estampar la numeración de página «x/n». */
+export const MARGEN_INFERIOR_NUMERACION_IMPRESION = 8
 /** Factor de espaciado horizontal de notas en impresión (1 = espaciado por defecto de OSMD). */
 export const FACTOR_ESPACIADO_HORIZONTAL_IMPRESION = 0.45
 /** Margen horizontal mínimo por compás en impresión, en unidades de pentagrama (1 unidad = 10 px con zoom 1). */

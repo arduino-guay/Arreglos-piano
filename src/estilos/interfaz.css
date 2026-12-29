@@ -724,10 +724,39 @@ label {
 }
 
 .visor-impresion > div {
+  position: relative;
   width: 210mm;
   margin: 0 auto 28px;
   background: #FFFFFF;
   box-shadow: 0 10px 28px rgba(23, 23, 23, 0.16);
+}
+
+/* Numeración «x/n» en la esquina inferior derecha, en todas las páginas. */
+.visor-impresion > div::after {
+  content: attr(data-numeracion-pagina);
+  position: absolute;
+  right: 8mm;
+  bottom: 4mm;
+  font-family: "Azeret Mono", monospace;
+  font-size: 9pt;
+  color: var(--pizarra);
+  pointer-events: none;
+}
+
+/* Título de la obra en la esquina superior izquierda, a partir de la segunda página. */
+.visor-impresion > div:not(:first-child)::before {
+  content: attr(data-titulo-partitura);
+  position: absolute;
+  left: 8mm;
+  top: 5mm;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Source Serif 4", serif;
+  font-size: 10pt;
+  color: var(--pizarra);
+  pointer-events: none;
 }
 
 .visor-impresion > div:last-child {

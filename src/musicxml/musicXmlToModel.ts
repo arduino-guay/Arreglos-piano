@@ -261,6 +261,11 @@ export function parsearMusicXml(xml: string): ScoreModel {
       let cursorDivisiones = 0
       let ultimoInicioDivisiones = 0
       let contadorNotas = eventos.length
+      // Mayor posición alcanzada en el compás; mide su duración real (anacrusas incluidas).
+      let maximoDivisiones = 0
+      const anotarCursor = (divisiones: number): void => {
+        if (divisiones > maximoDivisiones) maximoDivisiones = divisiones
+      }
 
       for (const hijo of Array.from(elementoCompas.children)) {
         switch (hijo.tagName) {
@@ -281,6 +286,7 @@ export function parsearMusicXml(xml: string): ScoreModel {
           case 'forward': {
             const duracion = leerEnteroHijo(hijo, 'duration', 0)
             cursorDivisiones += duracion
+            anotarCursor(cursorDivisiones)
             break
           }
           case 'harmony': {
@@ -306,7 +312,10 @@ export function parsearMusicXml(xml: string): ScoreModel {
 
             // Un silencio avanza el cursor sin generar evento, igual que una nota normal.
             if (esSilencio) {
-              if (!esGracia && !esAcorde) cursorDivisiones += duracionDivisiones
+              if (!esGracia && !esAcorde) {
+                cursorDivisiones += duracionDivisiones
+                anotarCursor(cursorDivisiones)
+              }
               break
             }
 
@@ -324,6 +333,7 @@ export function parsearMusicXml(xml: string): ScoreModel {
 
             const altura = hijoDirecto(hijo, 'pitch')
             if (!altura) break
+            if (!esGracia) anotarCursor(inicioDivisiones + duracionDivisiones)
             const paso = hijoDirecto(altura, 'step')?.textContent?.trim().toUpperCase()
             if (!paso) break
             const alteracion = leerAlteracion(hijoDirecto(altura, 'alter'))
@@ -352,6 +362,10 @@ export function parsearMusicXml(xml: string): ScoreModel {
         }
       }
 
+      const duracionParte = maximoDivisiones / estado.divisionesPorNegra
+      if (duracionParte > 0) {
+        compas.durationBeats = Math.max(compas.durationBeats ?? 0, duracionParte)
+      }
       if (acordes.length > 0) compas.chords = acordes
     })
   })

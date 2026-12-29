@@ -11,6 +11,7 @@ import {
   TONALIDADES_MAYORES_POR_CINCOS,
   TONALIDADES_MENORES_POR_CINCOS,
 } from './constantes'
+import type { Measure } from './tipos'
 
 export interface AlturaMusicXml {
   paso: string
@@ -91,6 +92,17 @@ export function alturaDesdeMidi(midi: number): AlturaMusicXml {
 export function beatsPorCompas(indicacionCompas: [number, number]): number {
   const [numerador, denominador] = indicacionCompas
   return (numerador * BEATS_POR_REDONDA) / denominador
+}
+
+/**
+ * Calcula la duración real en negras de un compás.
+ * Usa `durationBeats` cuando el compás está incompleto (por ejemplo una anacrusa)
+ * y, si no se informa, la duración completa de su indicación de compás.
+ * @param compas Compás a medir.
+ * @returns Duración del compás en negras.
+ */
+export function duracionCompas(compas: Measure): number {
+  return compas.durationBeats ?? beatsPorCompas(compas.timeSignature)
 }
 
 /**

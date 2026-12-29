@@ -4,7 +4,7 @@ import {
   VELOCIDAD_NOTA_MIDI,
   VELOCIDAD_REPRODUCCION_DEFECTO,
 } from '../modelo/constantes'
-import { beatsPorCompas } from '../modelo/notas'
+import { duracionCompas } from '../modelo/notas'
 import type { Hand, ScoreModel } from '../modelo/tipos'
 
 /** Nota ya convertida a segundos absolutos, lista para programar en el motor de audio. */
@@ -39,7 +39,7 @@ interface EventoAbsoluto {
  * @returns Total de negras de la obra.
  */
 export function calcularBeatsTotales(score: ScoreModel): number {
-  return score.measures.reduce((total, compas) => total + beatsPorCompas(compas.timeSignature), 0)
+  return score.measures.reduce((total, compas) => total + duracionCompas(compas), 0)
 }
 
 /**
@@ -52,7 +52,7 @@ export function beatsAlInicioDeCompas(score: ScoreModel, indiceCompas: number): 
   let inicio = 0
   const limite = Math.min(indiceCompas, score.measures.length)
   for (let i = 0; i < limite; i++) {
-    inicio += beatsPorCompas(score.measures[i].timeSignature)
+    inicio += duracionCompas(score.measures[i])
   }
   return inicio
 }
@@ -106,7 +106,7 @@ function aplanarYFusionarLigaduras(score: ScoreModel): EventoAbsoluto[] {
         tieStop: Boolean(evento.tieStop),
       })
     }
-    inicioCompas += beatsPorCompas(compas.timeSignature)
+    inicioCompas += duracionCompas(compas)
   }
 
   eventos.sort(

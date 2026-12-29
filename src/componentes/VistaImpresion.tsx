@@ -102,6 +102,7 @@ export function VistaImpresion({
       <main className="previsualizacion-impresion">
         <VisorImpresion
           xml={xml}
+          titulo={titulo}
           compasesPorLinea={compasesPorLinea}
           lineasPorPagina={lineasPorPagina}
           totalCompases={totalCompases}

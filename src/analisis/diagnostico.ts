@@ -1,6 +1,6 @@
 import { obtenerAlteracionesTonalidad } from '../armonia/analisisTonal'
 import { ARMADURA_DEFECTO, TOLERANCIA_METRICA_BEATS } from '../modelo/constantes'
-import { beatsPorCompas } from '../modelo/notas'
+import { duracionCompas } from '../modelo/notas'
 import type { Hand, Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
 
 /** Umbral de duración (en negras) considerado subdivisión rápida: semicorchea o menor. */
@@ -112,7 +112,7 @@ function agruparPorManoEInicio(compases: Measure[]): GrupoManoInicio[] {
       if (grupo) grupo.eventos.push(evento)
       else grupos.set(clave, { mano: evento.hand, inicioAbsoluto, eventos: [evento] })
     }
-    inicioCompas += beatsPorCompas(compas.timeSignature)
+    inicioCompas += duracionCompas(compas)
   }
 
   return Array.from(grupos.values()).sort((a, b) => a.inicioAbsoluto - b.inicioAbsoluto)
@@ -135,8 +135,8 @@ function representanteDelGrupo(grupo: GrupoManoInicio): number {
  * @returns Promedio ponderado por duración, máximo simultáneo y duración del compás.
  */
 function densidadDelCompas(compas: Measure): { promedio: number; maximo: number; beats: number } {
-  const duracionCompas = beatsPorCompas(compas.timeSignature)
-  if (duracionCompas <= 0) return { promedio: 0, maximo: 0, beats: 0 }
+  const duracion = duracionCompas(compas)
+  if (duracion <= 0) return { promedio: 0, maximo: 0, beats: 0 }
 
   const eventos = compas.events.filter(
     (evento) =>
@@ -145,10 +145,10 @@ function densidadDelCompas(compas: Measure): { promedio: number; maximo: number;
       Number.isFinite(evento.durationBeats) &&
       evento.durationBeats > 0,
   )
-  const cortes = new Set<number>([0, duracionCompas])
+  const cortes = new Set<number>([0, duracion])
   for (const evento of eventos) {
-    const inicio = Math.max(0, Math.min(duracionCompas, evento.startBeat))
-    const fin = Math.max(0, Math.min(duracionCompas, evento.startBeat + evento.durationBeats))
+    const inicio = Math.max(0, Math.min(duracion, evento.startBeat))
+    const fin = Math.max(0, Math.min(duracion, evento.startBeat + evento.durationBeats))
     cortes.add(inicio)
     cortes.add(fin)
   }
@@ -171,9 +171,9 @@ function densidadDelCompas(compas: Measure): { promedio: number; maximo: number;
   }
 
   return {
-    promedio: sumaPonderada / duracionCompas,
+    promedio: sumaPonderada / duracion,
     maximo,
-    beats: duracionCompas,
+    beats: duracion,
   }
 }
 

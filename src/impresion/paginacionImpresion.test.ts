@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ATRIBUTO_NUMERACION_PAGINA,
+  ATRIBUTO_TITULO_PARTITURA,
   esDisposicionImpresionValida,
+  estamparNumeracionYTituloPaginas,
   obtenerDisposicionImpresion,
   prepararXmlImpresion,
 } from './paginacionImpresion'
@@ -53,6 +56,27 @@ describe('prepararXmlImpresion', () => {
     const paginas = paginasPorCompas(resultado)
     expect(paginas).toEqual([null, null, null, null, 'yes', null, null, null, 'yes'])
     expect(resultado).not.toContain('new-system')
+  })
+})
+
+describe('estamparNumeracionYTituloPaginas', () => {
+  it('numera cada página como «x/n» y asigna el título de la obra a todas', () => {
+    const contenedor = document.createElement('div')
+    contenedor.innerHTML = '<div></div><div></div><div></div>'
+
+    estamparNumeracionYTituloPaginas(contenedor, 'Nocturno')
+
+    const paginas = Array.from(contenedor.children)
+    expect(paginas.map((pagina) => pagina.getAttribute(ATRIBUTO_NUMERACION_PAGINA))).toEqual([
+      '1/3',
+      '2/3',
+      '3/3',
+    ])
+    expect(paginas.map((pagina) => pagina.getAttribute(ATRIBUTO_TITULO_PARTITURA))).toEqual([
+      'Nocturno',
+      'Nocturno',
+      'Nocturno',
+    ])
   })
 })
 

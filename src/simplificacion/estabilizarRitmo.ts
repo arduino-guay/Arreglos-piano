@@ -1,5 +1,5 @@
 import { TOLERANCIA_METRICA_BEATS } from '../modelo/constantes'
-import { beatsPorCompas } from '../modelo/notas'
+import { duracionCompas } from '../modelo/notas'
 import type { Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
 import {
   agruparPorInicio,
@@ -298,8 +298,8 @@ function estabilizarCompas(
   opciones: OpcionesEstabilizacionRitmica,
 ): Measure {
   const copia = clonarCompas(compas)
-  const duracionCompas = beatsPorCompas(copia.timeSignature)
-  if (duracionCompas <= 0) return copia
+  const duracion = duracionCompas(copia)
+  if (duracion <= 0) return copia
 
   const adornos = copia.events
     .filter((evento) => evento.isGraceNote)
@@ -307,7 +307,7 @@ function estabilizarCompas(
   const metricos = copia.events.filter((evento) => !evento.isGraceNote)
   const salida: NoteEvent[] = [...adornos]
   for (const grupo of agruparPorManoYVoz(metricos)) {
-    salida.push(...estabilizarVoz(grupo.eventos, duracionCompas, opciones))
+    salida.push(...estabilizarVoz(grupo.eventos, duracion, opciones))
   }
   salida.sort(
     (a, b) =>

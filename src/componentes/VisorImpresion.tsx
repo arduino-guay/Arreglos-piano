@@ -2,6 +2,7 @@ import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { useEffect, useRef, useState } from 'react'
 import {
   esDisposicionImpresionValida,
+  estamparNumeracionYTituloPaginas,
   obtenerDisposicionImpresion,
   prepararXmlImpresion,
 } from '../impresion/paginacionImpresion'
@@ -10,6 +11,8 @@ import {
   FACTOR_ESPACIADO_HORIZONTAL_IMPRESION,
   INTERVALO_NUMERACION_COMPASES_IMPRESION,
   LINEAS_BASE_ZOOM_IMPRESION,
+  MARGEN_INFERIOR_NUMERACION_IMPRESION,
+  MARGEN_SUPERIOR_TITULO_IMPRESION,
   PASO_REDUCCION_ZOOM_IMPRESION,
   TAMANO_TEXTO_CIFRADO,
   ZOOM_IMPRESION_BASE,
@@ -22,6 +25,8 @@ const COLOR_FONDO_PAGINA_IMPRESION = '#FFFFFF'
 interface PropsVisorImpresion {
   /** MusicXML que se desea maquetar para impresión. */
   xml: string
+  /** Título de la obra, estampado en las páginas posteriores a la primera. */
+  titulo: string
   /** Compases forzados por línea. */
   compasesPorLinea: number
   /** Líneas forzadas por página. */
@@ -51,6 +56,7 @@ function calcularZoomImpresion(lineasPorPagina: number): number {
  */
 export function VisorImpresion({
   xml,
+  titulo,
   compasesPorLinea,
   lineasPorPagina,
   totalCompases,
@@ -91,7 +97,9 @@ export function VisorImpresion({
     osmd.EngravingRules.VoiceSpacingMultiplierVexflow = FACTOR_ESPACIADO_HORIZONTAL_IMPRESION
     osmd.EngravingRules.VoiceSpacingAddendVexflow = ADENDO_ESPACIADO_HORIZONTAL_IMPRESION
     // En modo compacto OSMD pone a 0 el margen superior de las páginas 2+ y recorta octavas/ligaduras.
-    osmd.EngravingRules.PageTopMarginNarrow = osmd.EngravingRules.PageTopMargin
+    // Se reserva margen arriba para el título corrido y abajo para la numeración de página.
+    osmd.EngravingRules.PageTopMarginNarrow = MARGEN_SUPERIOR_TITULO_IMPRESION
+    osmd.EngravingRules.PageBottomMargin = MARGEN_INFERIOR_NUMERACION_IMPRESION
 
     let activo = true
     const xmlPreparado = prepararXmlImpresion(xml, { compasesPorLinea, lineasPorPagina })
@@ -121,6 +129,7 @@ export function VisorImpresion({
           osmd.Zoom = zoom
           osmd.render()
         }
+        estamparNumeracionYTituloPaginas(contenedor, titulo)
       })
       .catch((fallo: unknown) => {
         if (!activo) return
@@ -132,7 +141,7 @@ export function VisorImpresion({
       activo = false
       osmd.destroy()
     }
-  }, [xml, compasesPorLinea, lineasPorPagina, totalCompases, colorearNotas])
+  }, [xml, titulo, compasesPorLinea, lineasPorPagina, totalCompases, colorearNotas])
 
   return (
     <div className="partitura-lienzo-impresion">

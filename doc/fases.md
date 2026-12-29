@@ -50,7 +50,7 @@ Usa este documento para marcar el progreso de cada fase y sprint del proyecto.
 
 ### Sprint 4: Práctica, Retoque Manual, Exportación y Soporte ABC
 - [x] Implementar herramienta independiente de **Transposición de Tonalidad** (notas y acordes).
-- [ ] Añadir a la impresión el numerado de páginas y título en todas las páginas
+- [x] Añadir a la impresión el numerado de páginas y título en todas las páginas
 - [ ] Añadir vista comparativa dual / alternable (Original vs. Simplificada).
 - [ ] Implementar editor de retoque rápido por compás (Piano Roll / Inspector para borrar notas, ajustar duraciones o cambiar acordes).
 - [ ] Implementar exportación a `.musicxml`.

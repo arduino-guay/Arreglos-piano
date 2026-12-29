@@ -54,6 +54,12 @@ export interface Measure {
   number: number
   /** Indicación de compás: [numerador, denominador]. */
   timeSignature: [number, number]
+  /**
+   * Duración real del compás en negras según su contenido MusicXML.
+   * En una anacrusa (o compás incompleto) es menor que la indicación de compás;
+   * si no se informa, se asume la duración completa de la indicación.
+   */
+  durationBeats?: number
   /** Armadura en notación de tonalidad, por ejemplo `C`, `Bb` o `F#m`. */
   keySignature: string
   /** Acordes anotados o sugeridos alineados al inicio del compás. */

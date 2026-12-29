@@ -6,7 +6,7 @@ import {
   semitonoDesdeClaseAltura,
 } from './analisisTonal'
 import { ARMADURA_DEFECTO, SEMITONOS_POR_OCTAVA, TOLERANCIA_METRICA_BEATS } from '../modelo/constantes'
-import { beatsPorCompas } from '../modelo/notas'
+import { duracionCompas } from '../modelo/notas'
 import type { Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
 import { clonarPartitura } from '../simplificacion/utilidades'
 
@@ -338,7 +338,7 @@ function tramosPorCambioArmonico(
   compas: Measure,
   izquierda: readonly NoteEvent[],
 ): { inicio: number; fin: number }[] {
-  const totalBeats = beatsPorCompas(compas.timeSignature)
+  const totalBeats = duracionCompas(compas)
   if (totalBeats <= 0 || izquierda.length === 0) return []
 
   const inicios: number[] = [POSICION_INICIO_COMPAS]

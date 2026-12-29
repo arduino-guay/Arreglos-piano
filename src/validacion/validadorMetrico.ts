@@ -1,5 +1,5 @@
 import { MINIMO_DENOMINADOR_COMPAS, MINIMO_NUMERADOR_COMPAS, TOLERANCIA_METRICA_BEATS } from '../modelo/constantes'
-import { beatsPorCompas } from '../modelo/notas'
+import { duracionCompas } from '../modelo/notas'
 import type { Hand, Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
 
 export type TipoIncidenciaMetrica =
@@ -78,7 +78,7 @@ function validarCompas(compas: Measure): ValidacionCompas {
     return { numero: compas.number, duracionEsperadaBeats: 0, esValido: false, incidencias }
   }
 
-  const duracionEsperada = beatsPorCompas(compas.timeSignature)
+  const duracionEsperada = duracionCompas(compas)
 
   for (const evento of compas.events) {
     if (!Number.isFinite(evento.startBeat) || evento.startBeat < 0) {

@@ -24,8 +24,8 @@ import {
 } from '../modelo/constantes'
 import {
   alturaDesdeMidi,
-  beatsPorCompas,
   cincosDesdeTonalidad,
+  duracionCompas,
   parsearAltura,
 } from '../modelo/notas'
 import type { ChordSymbol, Hand, Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
@@ -598,7 +598,7 @@ function escribirCompas(
   anterior: Measure | undefined,
   tempoBpm: number,
 ): string {
-  const totalBeats = beatsPorCompas(compas.timeSignature)
+  const totalBeats = duracionCompas(compas)
   const totalDivisiones = Math.max(
     MINIMA_DURACION_DIVISIONES,
     Math.round(totalBeats * DIVISIONES_POR_NEGRA_SERIALIZACION),

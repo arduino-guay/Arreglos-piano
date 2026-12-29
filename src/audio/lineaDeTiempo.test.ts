@@ -99,6 +99,53 @@ describe('lineaDeTiempo', () => {
     expect(linea.eventos[0].duracionSegundos).toBeCloseTo(6, 6)
   })
 
+  it('respeta la duración reducida de una anacrusa al situar los compases y eventos', () => {
+    const modelo: ScoreModel = {
+      title: 'Anacrusa',
+      tempoBpm: 60,
+      measures: [
+        {
+          number: 0,
+          timeSignature: [3, 4],
+          durationBeats: 1,
+          keySignature: 'C',
+          events: [
+            {
+              id: 'a',
+              midi: 69,
+              pitchName: 'A4',
+              startBeat: 0,
+              durationBeats: 1,
+              voice: 1,
+              hand: 'right',
+            },
+          ],
+        },
+        {
+          number: 1,
+          timeSignature: [3, 4],
+          keySignature: 'C',
+          events: [
+            {
+              id: 'b',
+              midi: 72,
+              pitchName: 'C5',
+              startBeat: 0,
+              durationBeats: 2,
+              voice: 1,
+              hand: 'right',
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(beatsAlInicioDeCompas(modelo, 1)).toBe(1)
+    expect(calcularBeatsTotales(modelo)).toBe(4)
+    const linea = construirLineaDeTiempo(modelo, 1)
+    expect(linea.eventos[1].inicioSegundos).toBeCloseTo(1, 6)
+  })
+
   it('convierte ida y vuelta entre negras y segundos', () => {
     const segundos = beatsASegundos(6, 120, 0.75)
     expect(segundos).toBeCloseTo(4, 6)
