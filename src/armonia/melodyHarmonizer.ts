@@ -6,6 +6,7 @@ import {
   semitonoDesdeClaseAltura,
 } from './analisisTonal'
 import { ARMADURA_DEFECTO, SEMITONOS_POR_OCTAVA, TOLERANCIA_METRICA_BEATS } from '../modelo/constantes'
+import { beatsPorCompas } from '../modelo/notas'
 import type { Measure, NoteEvent, ScoreModel } from '../modelo/tipos'
 import { clonarPartitura } from '../simplificacion/utilidades'
 
@@ -13,6 +14,12 @@ import { clonarPartitura } from '../simplificacion/utilidades'
 export interface CandidatoAcorde {
   symbol: string
   puntuacion: number
+}
+
+/** Cifrado propuesto para un tramo del compás cuando el acompañamiento cambia de acorde. */
+export interface TramoArmonico {
+  symbol: string
+  startBeat: number
 }
 
 /** Propuesta de armonización editable para un compás. */
@@ -27,6 +34,8 @@ export interface PropuestaArmonica {
   elegido: string
   /** `true` si el compás ya traía cifrado en la partitura de entrada. */
   existente: boolean
+  /** Cifrados por tramo cuando la mano izquierda cambia de acorde dentro del compás. */
+  tramos?: readonly TramoArmonico[]
 }
 
 /** Opciones del armonizador automático (RF-06). */
@@ -79,6 +88,7 @@ const POSICION_INICIO_COMPAS = 0
 const SUFIJO_MENOR_TONALIDAD = 'm'
 const SUFIJO_DIMINUIDO = 'dim'
 const FACTOR_REDONDEO_PUNTUACION = 100
+const MINIMO_CLASES_ACORDE_IZQUIERDA = 2
 
 interface CandidatoInterno {
   symbol: string
@@ -298,6 +308,122 @@ function pesoTotalCompas(
 }
 
 /**
+ * Agrupa eventos por su posición de inicio con la tolerancia métrica.
+ * @param eventos Eventos musicales.
+ * @returns Grupos ordenados por inicio, cada uno con sus eventos simultáneos.
+ */
+function agruparPorInicio(eventos: readonly NoteEvent[]): { inicio: number; eventos: NoteEvent[] }[] {
+  const grupos: { inicio: number; eventos: NoteEvent[] }[] = []
+  const ordenados = [...eventos].sort((a, b) => a.startBeat - b.startBeat)
+  for (const evento of ordenados) {
+    const ultimo = grupos[grupos.length - 1]
+    if (ultimo && Math.abs(ultimo.inicio - evento.startBeat) <= TOLERANCIA_METRICA_BEATS) {
+      ultimo.eventos.push(evento)
+    } else {
+      grupos.push({ inicio: evento.startBeat, eventos: [evento] })
+    }
+  }
+  return grupos
+}
+
+/**
+ * Divide el compás en tramos temporales según los cambios de sonoridad de la
+ * mano izquierda. Solo toma bloques con al menos dos clases de altura y distintos
+ * del bloque anterior, para no fragmentar arpegios de una sola nota.
+ * @param compas Compás analizado.
+ * @param izquierda Eventos métricos de la mano izquierda.
+ * @returns Tramos contiguos que cubren el compás; vacío si no hay cambio real.
+ */
+function tramosPorCambioArmonico(
+  compas: Measure,
+  izquierda: readonly NoteEvent[],
+): { inicio: number; fin: number }[] {
+  const totalBeats = beatsPorCompas(compas.timeSignature)
+  if (totalBeats <= 0 || izquierda.length === 0) return []
+
+  const inicios: number[] = [POSICION_INICIO_COMPAS]
+  let firmaAnterior: string | null = null
+  for (const grupo of agruparPorInicio(izquierda)) {
+    const clases = Array.from(
+      new Set(grupo.eventos.map((evento) => claseMidi(evento.midi))),
+    ).sort((a, b) => a - b)
+    if (clases.length < MINIMO_CLASES_ACORDE_IZQUIERDA) continue
+
+    const firma = clases.join(',')
+    const esInicioInterno =
+      grupo.inicio > TOLERANCIA_METRICA_BEATS &&
+      grupo.inicio < totalBeats - TOLERANCIA_METRICA_BEATS
+    if (firmaAnterior !== null && firma !== firmaAnterior && esInicioInterno) {
+      if (inicios[inicios.length - 1] !== grupo.inicio) inicios.push(grupo.inicio)
+    }
+    firmaAnterior = firma
+  }
+
+  if (inicios.length < 2) return []
+  return inicios.map((inicio, posicion) => ({
+    inicio,
+    fin: posicion + 1 < inicios.length ? inicios[posicion + 1] : totalBeats,
+  }))
+}
+
+/**
+ * Calcula el mejor cifrado por tramo cuando la mano izquierda cambia de acorde
+ * dentro del compás. Cada tramo se puntúa solo con las notas de acompañamiento
+ * de ese tramo, encadenando las transiciones entre tramos consecutivos.
+ * @param compas Compás analizado.
+ * @param candidatos Tríadas diatónicas de la tonalidad.
+ * @param izquierda Eventos métricos de la mano izquierda.
+ * @param pesosGrado Ponderación por grado diatónico.
+ * @param gradoPrevio Grado del cifrado anterior al compás, si existe.
+ * @returns Tramos con cifrado, o `undefined` si no hay dos acordes distintos.
+ */
+function calcularTramosArmonicos(
+  compas: Measure,
+  candidatos: readonly CandidatoInterno[],
+  izquierda: readonly NoteEvent[],
+  pesosGrado: readonly number[],
+  gradoPrevio: number | null,
+): TramoArmonico[] | undefined {
+  const segmentos = tramosPorCambioArmonico(compas, izquierda)
+  if (segmentos.length < 2) return undefined
+
+  const tramos: TramoArmonico[] = []
+  let gradoActual = gradoPrevio
+  for (const segmento of segmentos) {
+    const izquierdaTramo = izquierda.filter(
+      (evento) =>
+        evento.startBeat >= segmento.inicio - TOLERANCIA_METRICA_BEATS &&
+        evento.startBeat < segmento.fin - TOLERANCIA_METRICA_BEATS,
+    )
+    let mejor: { candidato: CandidatoInterno; puntuacion: number } | null = null
+    for (const candidato of candidatos) {
+      let puntuacion = puntuarCandidato(
+        candidato,
+        compas,
+        [],
+        izquierdaTramo,
+        pesosGrado,
+      )
+      if (gradoActual !== null) {
+        puntuacion += BONUS_TRANSICIONES[`${gradoActual}-${candidato.grado}`] ?? 0
+      }
+      if (mejor === null || puntuacion > mejor.puntuacion) {
+        mejor = { candidato, puntuacion }
+      }
+    }
+    if (mejor === null) continue
+
+    const anterior = tramos[tramos.length - 1]
+    if (!anterior || anterior.symbol !== mejor.candidato.symbol) {
+      tramos.push({ symbol: mejor.candidato.symbol, startBeat: segmento.inicio })
+    }
+    gradoActual = mejor.candidato.grado
+  }
+
+  return tramos.length > 1 ? tramos : undefined
+}
+
+/**
  * Devuelve el último cifrado válido de un compás (el de mayor `startBeat`).
  * @param compas Compás con anotaciones de acordes.
  * @returns Símbolo del último acorde o `null` si no hay cifrado válido.
@@ -379,7 +505,18 @@ export function armonizarMelodia(
     const mejores = puntuados.slice(0, opcionesCompletas.maxCandidatos)
     if (mejores.length === 0) return
 
-    const elegido = cifradoEfectivo ?? mejores[0].candidato.symbol
+    // Si el acompañamiento cambia de acorde dentro del compás, se anota cada tramo.
+    const tramos = cifradoEfectivo
+      ? undefined
+      : calcularTramosArmonicos(
+          compas,
+          candidatos,
+          izquierda,
+          pesosGrado,
+          gradoPrevio,
+        )
+
+    const elegido = cifradoEfectivo ?? tramos?.[0].symbol ?? mejores[0].candidato.symbol
     propuestas.push({
       indice,
       numeroCompas: compas.number,
@@ -389,12 +526,17 @@ export function armonizarMelodia(
       })),
       elegido,
       existente: cifradoExistente !== null,
+      ...(tramos ? { tramos } : {}),
     })
 
     // El compás siguiente encadena con el cifrado efectivo, no con el automático.
-    gradoPrevio = cifradoEfectivo
-      ? gradoDeSimbolo(cifradoEfectivo, candidatos)
-      : mejores[0].candidato.grado
+    if (cifradoEfectivo) {
+      gradoPrevio = gradoDeSimbolo(cifradoEfectivo, candidatos)
+    } else if (tramos) {
+      gradoPrevio = gradoDeSimbolo(tramos[tramos.length - 1].symbol, candidatos)
+    } else {
+      gradoPrevio = mejores[0].candidato.grado
+    }
   })
 
   return propuestas
@@ -404,8 +546,9 @@ export function armonizarMelodia(
  * Aplica las propuestas del armonizador a una copia de la partitura (RF-06.3).
  * Cada selección manual sustituye el cifrado del compás por ese único acorde al
  * inicio (también si el compás ya traía cifrado); sin selección manual, los
- * compases con cifrado original se dejan intactos y los demás reciben el acorde
- * sugerido con `isSuggested: true`.
+ * compases con cifrado original se dejan intactos y los demás reciben los acordes
+ * sugeridos (uno por tramo si el acompañamiento cambia dentro del compás) con
+ * `isSuggested: true`.
  * @param score Partitura de origen.
  * @param propuestas Propuestas devueltas por `armonizarMelodia`.
  * @param seleccion Símbolos elegidos manualmente por índice de compás.
@@ -435,6 +578,17 @@ export function aplicarPropuestaArmonica(
     }
     if ((compas.chords?.length ?? 0) > 0) return compas
     const propuesta = propuestasPorIndice.get(indice)
+    const tramos = (propuesta?.tramos ?? [])
+      .map((tramo) => ({ symbol: normalizarSimboloAcorde(tramo.symbol), startBeat: tramo.startBeat }))
+      .filter(
+        (tramo): tramo is { symbol: string; startBeat: number } => tramo.symbol !== null,
+      )
+    if (tramos.length > 0) {
+      return {
+        ...compas,
+        chords: tramos.map((tramo) => ({ ...tramo, isSuggested: true })),
+      }
+    }
     const sugerido = normalizarSimboloAcorde(propuesta?.elegido ?? '')
     if (!sugerido) return compas
     return {

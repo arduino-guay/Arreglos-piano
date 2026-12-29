@@ -191,6 +191,51 @@ describe('melodyHarmonizer', () => {
     expect(puntuacionC(conSeleccion)).toBeLessThan(puntuacionC(automaticas))
   })
 
+  it('anota un cifrado por cada acorde que la mano izquierda cambia dentro del compás', () => {
+    const score = partitura(
+      compas([
+        nota({ id: 'mel', midi: 72, pitchName: 'C5', startBeat: 0, durationBeats: 4 }),
+        ...[0, 1].flatMap((beat) =>
+          [60, 64, 67].map((midi, posicion) =>
+            nota({
+              id: `do-${beat}-${posicion}`,
+              midi,
+              pitchName: ['C4', 'E4', 'G4'][posicion],
+              startBeat: beat,
+              durationBeats: 1,
+              hand: 'left',
+              voice: 2,
+            }),
+          ),
+        ),
+        ...[2, 3].flatMap((beat) =>
+          [53, 57, 60].map((midi, posicion) =>
+            nota({
+              id: `fa-${beat}-${posicion}`,
+              midi,
+              pitchName: ['F3', 'A3', 'C4'][posicion],
+              startBeat: beat,
+              durationBeats: 1,
+              hand: 'left',
+              voice: 2,
+            }),
+          ),
+        ),
+      ]),
+    )
+    const propuestas = armonizarMelodia(score)
+
+    expect(propuestas[0].tramos).toEqual([
+      { symbol: 'C', startBeat: 0 },
+      { symbol: 'F', startBeat: 2 },
+    ])
+    const aplicada = aplicarPropuestaArmonica(score, propuestas)
+    expect(aplicada.measures[0].chords).toEqual([
+      { symbol: 'C', startBeat: 0, isSuggested: true },
+      { symbol: 'F', startBeat: 2, isSuggested: true },
+    ])
+  })
+
   it('genera una mano izquierda métricamente válida reutilizando chordToAccompaniment', () => {
     const score = partitura(
       compas(

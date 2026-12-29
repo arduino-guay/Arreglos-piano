@@ -125,6 +125,18 @@ La idea es que, si la mano izquierda ya está tocando un acorde, el armonizador
 prefiera un cifrado coherente con ese bajo y esas notas en lugar de proponer un
 acorde que las contradiga.
 
+### 2.5. Varios acordes dentro de un compás
+
+Si la mano izquierda cambia de acorde dentro del mismo compás (por ejemplo, dos
+bloques de acordes en mitades distintas), el armonizador detecta los bloques por
+su posición de inicio y compara su conjunto de clases de altura. Cuando dos
+bloques consecutivos con al menos dos clases distintas difieren, divide el compás
+en tramos. Cada tramo se puntúa solo con las notas de la mano izquierda de ese
+tramo (encadenando la transición con el tramo anterior) y la propuesta guarda
+`tramos: [{ symbol, startBeat }, ...]`. Si todos los tramos coinciden en el mismo
+cifrado, no se añade `tramos` y se mantiene el comportamiento de un acorde por
+compás. Los arpegios de una sola nota no se fragmentan.
+
 ## 3. Peso de cada evento musical
 
 Cada evento (nota) recibe un peso que combina su duración y su posición métrica:
@@ -366,8 +378,9 @@ partitura y aplica estos pasos a cada compás:
    sugerido).
 2. Si no hay selección manual y el compás ya tiene algún cifrado, lo deja
    intacto (incluidos varios acordes por compás).
-3. Si no tiene cifrado y existe propuesta, escribe
-   `chords: [{ symbol: propuesta.elegido, startBeat: 0, isSuggested: true }]`.
+3. Si no tiene cifrado y existe propuesta, escribe un acorde por cada tramo
+   (`propuesta.tramos`) con su `startBeat` e `isSuggested: true`; si no hay
+   tramos, escribe `chords: [{ symbol: propuesta.elegido, startBeat: 0, isSuggested: true }]`.
 4. Si el símbolo manual no es válido, se ignora y se aplican las reglas
    anteriores.
 
@@ -497,9 +510,10 @@ La lógica de análisis tonal (`semitonoDesdeClaseAltura`, `obtenerEscalaTonalid
   acordes con extensiones solo aparecen si ya venían en el MusicXML.
 - En menor se usa exclusivamente el modo **natural**; no se genera el `V` mayor
   de la menor armónica.
-- Se propone **un acorde por compás** (al inicio, `startBeat: 0`), no por medio
-  compás ni por cambio de nota. El acompañamiento sí puede manejar varios
-  cifrados por compás si ya venían en la partitura.
+- Se propone un acorde por tramo cuando la mano izquierda cambia de acorde
+  dentro del compás; en el resto de compases se propone **un acorde por compás**
+  (al inicio, `startBeat: 0`). La segmentación depende de bloques de al menos dos
+  notas simultáneas y no fragmenta arpegios de una sola nota.
 - La tonalidad se toma de la armadura del MusicXML; no se hace detección
   automática de tonalidad a partir de las notas.
 - Los compases con cifrado existente se respetan tal cual salvo que el usuario
